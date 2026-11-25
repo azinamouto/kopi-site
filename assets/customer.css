@@ -1,7 +1,7 @@
-﻿/* Shared customer storefront. The admin deliberately does not load this file. */
+/* Shared customer storefront. The admin deliberately does not load this file. */
 :root{--cream:#fff5e6;--latte:#f0d4af;--caramel:#b94720;--espresso:#58321f;--dark-roast:#321e17;--mocha:#755444;--bg-surface:#fffcf6;--bg-surface-soft:#f8ecdc;--border-card:#e8d7c3;--border-subtle:#dfc9b2;--radius-lg:24px}
 body.customer-site{background:#fbf4e8;color:var(--dark-roast);font-family:Inter, sans-serif}
-.customer-site .background,.customer-site .left-side,.customer-site .right-side,.customer-site .wave,.customer-site .mouseGlow,.customer-site #coffeeRippleCanvas,.customer-site .coffee-bottom-waves{display:none}
+.customer-site .background,.customer-site .left-side,.customer-site .right-side,.customer-site .wave,.customer-site .mouseGlow,.customer-site #coffeeRippleCanvas{display:none}
 .customer-site :focus-visible{outline:3px solid #b94720;outline-offset:4px}
 .customer-site button,.customer-site a{-webkit-tap-highlight-color:transparent}
 .customer-site button:disabled{cursor:not-allowed;opacity:.55}

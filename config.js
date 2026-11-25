@@ -1,9 +1,3 @@
-/**
- * KKEOPI — Browser + Supabase Configuration
- * Loaded before assets/kopi-client.js on every page.
- * Works directly in the browser without XAMPP.
- */
-
 window.KKEOPI_CONFIG = {
   // Automatically sanitized in kopi-client.js even if /rest/v1/ is appended
   supabaseUrl: 'https://yyykmhmewczslydoyawq.supabase.co',

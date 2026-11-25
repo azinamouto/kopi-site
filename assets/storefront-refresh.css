@@ -9,22 +9,25 @@
 .home-picks .pick-icon { width:32px; height:32px; }
 .home-picks>a { background:transparent; box-shadow:none; border:0; border-left:1px solid #dfcbb4; border-radius:0; padding:10px 22px; }
 .home-picks>a:nth-child(3),.home-picks>a:nth-child(4) { background:transparent; }
-/* Keep homepage text and controls above the decorative scroll tide (z-index:20). */
-.customer-site .home-main,
-.customer-site .coffee-footer-content { position:relative; z-index:21; }
-.coffee-footer { margin-top:26px; color:#f9ead6; }
-.coffee-tide { height:120px; overflow:hidden; }
-.coffee-tide svg { display:block; width:100%; height:100%; overflow:hidden; }
-.coffee-tide use { animation:coffee-flow 16s linear infinite; }
-.coffee-tide .tide-caramel { animation-duration:21s; animation-direction:reverse; translate:0 15px; }
-.coffee-tide .tide-espresso { animation-duration:12s; translate:0 30px; }
-.coffee-footer.has-scroll-tide { padding-top:120px; }
-.has-scroll-tide .coffee-tide { position:fixed; left:0; right:0; bottom:0; z-index:20; pointer-events:none; opacity:var(--tide-opacity,.7); transform:translateY(var(--tide-dock,0px)); }
-.has-scroll-tide .coffee-tide svg { width:calc(100% + 96px); max-width:none; margin-left:-48px; transform:translateY(var(--tide-lift,0px)); }
-.has-scroll-tide .tide-crema { translate:var(--tide-back,0px) 0; }
-.has-scroll-tide .tide-caramel { translate:var(--tide-mid,0px) 15px; }
-.has-scroll-tide .tide-espresso { translate:var(--tide-front,0px) 30px; }
-@keyframes coffee-flow { from { transform:translateX(-1440px); } to { transform:translateX(0); } }
+/* Reserve the docking slot; only transforms change during scrolling. */
+.coffee-footer { --tide-height:clamp(85px,9vw,120px); margin-top:26px; color:#f9ead6; position:relative; background:linear-gradient(to bottom,transparent var(--tide-height),#38251e var(--tide-height)); padding-bottom:16px; }
+.coffee-tide { position:relative; height:var(--tide-height); overflow:hidden; pointer-events:none; }
+.coffee-tide svg { display:block; width:100%; height:calc(100% + 2px); position:absolute; bottom:-1px; overflow:hidden; transform-origin:bottom center; transform:scaleY(var(--tide-scale,1)); opacity:var(--tide-opacity,1); }
+.coffee-tide use { transform-box:view-box; transform-origin:bottom center; animation:coffee-flow 18s linear infinite; }
+.coffee-tide .tide-crema { translate:0 var(--tide-back,0px); }
+.coffee-tide .tide-caramel { animation-duration:24s; animation-direction:reverse; translate:0 calc(15px + var(--tide-mid,0px)); }
+.coffee-tide .tide-espresso { animation-duration:14s; translate:0 calc(30px + var(--tide-front,0px)); }
+@keyframes coffee-flow { from { transform:translateX(-100%); } to { transform:translateX(0); } }
+.coffee-footer.has-scroll-tide { padding-top:var(--tide-height); }
+.has-scroll-tide .coffee-tide { position:fixed; left:0; right:0; bottom:0; z-index:0; transform:translateY(var(--tide-dock,0px)); }
+.customer-site .home-main,.coffee-footer-content,.footer-staff-link { position:relative; z-index:1; }
+@media(prefers-reduced-motion:reduce) {
+ .coffee-tide svg { transform:none; opacity:1; }
+ .coffee-tide use { animation:none; }
+ .coffee-tide .tide-crema { translate:0 0; }
+ .coffee-tide .tide-caramel { translate:0 15px; }
+ .coffee-tide .tide-espresso { translate:0 30px; }
+}
 .coffee-footer-content { background:#38251e; margin-top:-1px; padding:30px max(32px,calc((100vw - 1216px)/2)) 38px; display:flex; align-items:center; justify-content:space-between; gap:30px; }
 .coffee-footer a { color:inherit; text-decoration:none; }
 .footer-wordmark { font-size:25px; font-weight:700; letter-spacing:3px; }
@@ -79,8 +82,8 @@
   .home-picks>a { padding:16px 0; border-left:0; border-top:1px solid #e6d8c6; display:grid; grid-template-columns:40px 1fr; column-gap:14px; }
   .home-picks .pick-icon { grid-row:span 2; }
   .home-picks a>span:last-child { grid-column:2; }
-  .coffee-tide { height:85px; }
-  .coffee-footer.has-scroll-tide { padding-top:85px; }
+
+
   .coffee-footer-content { padding:22px 24px 30px; flex-wrap:wrap; gap:24px; }
   .customer-site .products-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; }
   .customer-site .cart-actions { grid-template-columns:36px 1fr; }
@@ -97,7 +100,7 @@
   .customer-site .desc { min-height:0; }
   .customer-site .quick-custom-preview summary>span { display:inline; }
 }
-@media(prefers-reduced-motion:reduce) { .coffee-tide use,.sketch-steam { animation:none; } }
+@media(prefers-reduced-motion:reduce) { .sketch-steam { animation:none; } }
 
 /* Decorative liquid mouse follower. */
 .coffee-cursor { position:fixed; top:0; left:0; width:28px; height:28px; margin:-14px 0 0 -14px; border:1px solid #99634680; border-radius:46% 54% 55% 45%; background:radial-gradient(circle at 30% 25%,#fff8ec80,#d5af8340 45%,#99634630); box-shadow:inset 0 0 8px #fff5e650; pointer-events:none; z-index:10000; opacity:0; will-change:transform; transition:opacity .2s; }

@@ -1,4 +1,4 @@
-﻿// Keyboard-friendly dialogs, with focus restored to the control that opened them.
+// Keyboard-friendly dialogs, with focus restored to the control that opened them.
 document.addEventListener('DOMContentLoaded', () => {
   const dialogs = [...document.querySelectorAll('.checkout-modal, .customizer-modal')];
   const focusHistory = new WeakMap();
@@ -47,51 +47,36 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 });
 
-// Keep the coffee tide in view, then dock it in its original footer space.
+// Fixed tide follows the viewport, then docks seamlessly in the footer slot.
 document.addEventListener('DOMContentLoaded', () => {
   const tide = document.querySelector('.coffee-footer .coffee-tide');
   if (!tide) return;
   const footer = tide.closest('.coffee-footer');
-  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
   let frame = 0;
-  let position = window.scrollY;
-  let previousTime = 0;
-
-  function render(time) {
+  const clamp = value => Math.max(0, Math.min(1, value));
+  function render() {
     frame = 0;
-    const target = Math.max(0, window.scrollY);
-    const elapsed = previousTime ? Math.min(time - previousTime, 64) : 16;
-    previousTime = time;
-    position += (target - position) * (1 - Math.exp(-elapsed / 100));
-    if (Math.abs(target - position) < 0.1) position = target;
-
+    footer.classList.toggle('has-scroll-tide', !motion.matches);
     const height = tide.offsetHeight;
-    const scrollRange = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
-    const progress = scrollRange > 0 ? Math.min(1, target / scrollRange) : 1;
-    tide.style.setProperty('--tide-opacity', String(0.7 + progress * 0.3));
-    const dock = Math.min(0, footer.getBoundingClientRect().top - (window.innerHeight - height));
-    const drift = reducedMotion.matches ? 0 : Math.sin(position / 480);
-    // Lower the surface slightly on downward scroll and raise it on return.
-    const lift = reducedMotion.matches ? 0 : Math.max(-8, Math.min(8, (target - position) * 0.08));
-    tide.style.setProperty('--tide-dock', `${dock}px`);
-    tide.style.setProperty('--tide-lift', `${Math.max(0, 8 + lift)}px`);
-    tide.style.setProperty('--tide-back', `${drift * 12}px`);
-    tide.style.setProperty('--tide-mid', `${drift * 24}px`);
-    tide.style.setProperty('--tide-front', `${drift * 40}px`);
-    if (position !== target && !reducedMotion.matches) schedule();
-    else previousTime = 0;
+    const top = footer.getBoundingClientRect().top;
+    const dockStart = top + window.scrollY + height - window.innerHeight;
+    const progress = motion.matches ? 1 : clamp(window.scrollY / Math.max(1, dockStart));
+    // Reach full size and opacity at docking, before the dark footer appears.
+    tide.style.setProperty('--tide-opacity', String(0.25 + 0.85 * progress - 0.1 * progress * progress));
+    tide.style.setProperty('--tide-scale', String(0.45 + 0.65 * progress - 0.1 * progress * progress));
+    tide.style.setProperty('--tide-dock', Math.min(0, top - (window.innerHeight - height)) + 'px');
+    tide.style.setProperty('--tide-back', (12 * (1 - progress)) + 'px');
+    tide.style.setProperty('--tide-mid', (7 * (1 - progress)) + 'px');
+    tide.style.setProperty('--tide-front', (3 * (1 - progress)) + 'px');
   }
-
   function schedule() {
     if (!frame) frame = requestAnimationFrame(render);
   }
-
-  footer.classList.add('has-scroll-tide');
   window.addEventListener('scroll', schedule, { passive:true });
-  window.addEventListener('resize', schedule);
-  reducedMotion.addEventListener('change', schedule);
-  // Re-dock after fonts, images, or menu filtering change the page height.
-  new ResizeObserver(schedule).observe(document.body);
+  window.addEventListener('resize', schedule, { passive:true });
+  motion.addEventListener('change', schedule);
+  if ('ResizeObserver' in window) new ResizeObserver(schedule).observe(document.body);
   schedule();
 });
 

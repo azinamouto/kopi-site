@@ -651,114 +651,6 @@ body {
   }
 }
 
-/* ==========================================
-   UNDERNEATH ANIMATED WAVING COFFEE OCEAN
-========================================== */
-.coffee-bottom-waves {
-  position: fixed;
-  bottom: 0;
-  left: 0;
-  width: 100%;
-  height: clamp(140px, 25vh, 280px);
-  pointer-events: none;
-  z-index: 2;
-  overflow: hidden;
-}
-
-.coffee-wave-svg {
-  position: absolute;
-  bottom: -2px;
-  left: 0;
-  width: 220%;
-  height: 100%;
-  display: block;
-}
-
-/* Layer 1: Front Espresso Wave */
-.wave-layer-1 {
-  animation: waveMotionFront 6.5s cubic-bezier(0.44, 0.14, 0.52, 0.96) infinite alternate;
-  transform-origin: center bottom;
-}
-
-/* Layer 2: Mid Caramel Wave */
-.wave-layer-2 {
-  animation: waveMotionMid 10s ease-in-out infinite alternate;
-  transform-origin: center bottom;
-}
-
-/* Layer 3: Back Crema Foam Wave */
-.wave-layer-3 {
-  animation: waveMotionBack 14s ease-in-out infinite alternate;
-  transform-origin: center bottom;
-}
-
-@keyframes waveMotionFront {
-  0% {
-    transform: translateX(0) scaleY(1) translateY(0);
-  }
-  50% {
-    transform: translateX(-12%) scaleY(1.16) translateY(-8px);
-  }
-  100% {
-    transform: translateX(-24%) scaleY(0.92) translateY(6px);
-  }
-}
-
-@keyframes waveMotionMid {
-  0% {
-    transform: translateX(-20%) scaleY(0.94) translateY(5px);
-  }
-  50% {
-    transform: translateX(-8%) scaleY(1.18) translateY(-14px);
-  }
-  100% {
-    transform: translateX(0) scaleY(1.04) translateY(0);
-  }
-}
-
-@keyframes waveMotionBack {
-  0% {
-    transform: translateX(0) scaleY(1.08) translateY(-6px);
-  }
-  50% {
-    transform: translateX(-16%) scaleY(0.86) translateY(10px);
-  }
-  100% {
-    transform: translateX(-30%) scaleY(1.15) translateY(-10px);
-  }
-}
-
-/* Floating Foam Crema Bubbles */
-.crema-foam-bubbles {
-  position: absolute;
-  bottom: 22%;
-  left: 0;
-  width: 100%;
-  height: 40px;
-  pointer-events: none;
-}
-
-.foam-bubble {
-  position: absolute;
-  border-radius: 50%;
-  background: radial-gradient(circle at 30% 30%, rgba(255, 250, 242, 0.95), rgba(212, 163, 115, 0.5));
-  border: 1px solid rgba(255, 255, 255, 0.7);
-  box-shadow: 0 0 12px rgba(255, 235, 205, 0.55);
-  animation: bubbleBob 4s ease-in-out infinite alternate;
-}
-
-.foam-bubble.b1 { left: 12%; width: 14px; height: 14px; animation-duration: 3.2s; }
-.foam-bubble.b2 { left: 32%; width: 9px; height: 9px; animation-duration: 4.6s; animation-delay: 0.6s; }
-.foam-bubble.b3 { left: 54%; width: 17px; height: 17px; animation-duration: 3.8s; animation-delay: 1.2s; }
-.foam-bubble.b4 { left: 74%; width: 11px; height: 11px; animation-duration: 5.2s; animation-delay: 0.3s; }
-.foam-bubble.b5 { left: 88%; width: 15px; height: 15px; animation-duration: 3.5s; animation-delay: 1.8s; }
-
-@keyframes bubbleBob {
-  0% { transform: translateY(0) scale(1); }
-  50% { transform: translateY(-16px) scale(1.14); }
-  100% { transform: translateY(4px) scale(0.92); }
-}
-
 /* Playful café homepage. Explicit scope keeps every other route unchanged. */
 body.kkeopi-home { --cream:#FFF5E9; --caramel:#C87945; --espresso:#39251D; --dark-roast:#39251D; color:var(--espresso); background:var(--cream); }
 .kkeopi-home .skip-home { position:fixed; top:8px; left:20px; z-index:2000; padding:12px 20px; background:var(--espresso); color:var(--cream); transform:translateY(-150%); border-radius:30px; }
@@ -824,7 +716,7 @@ body.kkeopi-home { --cream:#FFF5E9; --caramel:#C87945; --espresso:#39251D; --dar
 .kkeopi-home .cup-steam path:nth-child(3) { animation-delay:-2.6s; }
 .kkeopi-home .hero-scroll { position:absolute; bottom:28px; left:6%; display:flex; gap:25px; align-items:center; color:#795744; text-decoration:none; font-size:22px; }
 .kkeopi-home .hero-scroll span { font-size:8px; font-weight:600; letter-spacing:2px; }
-.kkeopi-home .home-picks { position:relative; max-width:1380px; margin:0 auto; padding:75px 6% 65px; display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:24px; border-top:1px solid #d7b89c70; scroll-margin-top:20px; }
+.kkeopi-home .home-picks { position:relative; max-width:1380px; margin:0 auto; padding:75px 6% 65px; display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:24px; border-top:0; scroll-margin-top:20px; }
 .kkeopi-home .home-picks>div { grid-column:1/-1; text-align:center; margin-bottom:20px; }
 .kkeopi-home .home-picks .eyebrow { margin-bottom:12px; }
 .kkeopi-home .home-picks h2 { font-family:'Cormorant Garamond',Georgia,serif; font-size:clamp(36px,4vw,56px); font-weight:700; letter-spacing:-1.5px; }
@@ -839,8 +731,8 @@ body.kkeopi-home { --cream:#FFF5E9; --caramel:#C87945; --espresso:#39251D; --dar
 .kkeopi-home .home-picks>a:hover { transform:translateY(-7px); }
 .kkeopi-home .home-picks>a:hover .pick-icon { transform:translateY(-5px) rotate(0); }
 .kkeopi-home .coffee-footer { margin-top:0; }
-.kkeopi-home .coffee-footer.has-scroll-tide { padding-top:0; }
-.kkeopi-home .coffee-tide { position:relative; height:100px; transform:none; opacity:1; z-index:0; }
+
+
 .kkeopi-home .coffee-footer-content { padding-top:36px; padding-bottom:45px; }
 .kkeopi-home .coffee-cursor { display:none; }
 @keyframes home-cup-float { 0%,100% { transform:translateY(0) rotate(-6deg); } 50% { transform:translateY(-16px) rotate(-3deg); } }
@@ -928,21 +820,15 @@ body.kkeopi-home { --cream:#FFF5E9; --caramel:#C87945; --espresso:#39251D; --dar
 .kkeopi-home .home-picks>a { display:flex; flex-direction:column; align-items:flex-start; }
 .kkeopi-home .footer-note { display:block; }
 
-/* Reserve a landscape below the content; waves are anchored to the hero itself. */
+/* Contain hero artwork without reserving a second wave. */
 .kkeopi-home .hero {
-  --hero-wave-height:clamp(140px, 25vh, 280px);
+
   position:relative;
   isolation:isolate;
-  padding-bottom:calc(var(--hero-wave-height) + 48px);
+  padding-bottom:64px;
   grid-template-columns:minmax(0, 1fr) minmax(0, 1fr);
 }
-.kkeopi-home .hero > .coffee-bottom-waves {
-  display:block;
-  position:absolute;
-  bottom:0;
-  height:var(--hero-wave-height);
-  z-index:0;
-}
+
 .kkeopi-home .hero-art {
   z-index:1;
   width:100%;
@@ -958,9 +844,33 @@ body.kkeopi-home { --cream:#FFF5E9; --caramel:#C87945; --espresso:#39251D; --dar
 }
 .kkeopi-home .hero-scroll {
   z-index:1;
-  bottom:calc(var(--hero-wave-height) + 12px);
+  bottom:20px;
 }
 @media(max-width:700px) {
   .kkeopi-home .hero { grid-template-columns:minmax(0, 1fr); }
   .kkeopi-home .hero-art { max-width:390px; margin:20px auto 60px; }
+}
+
+/* Discreet staff access, outside customer navigation. */
+.kkeopi-home .footer-staff-link {
+  position:relative;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  width:44px;
+  height:44px;
+  margin:0 24px 0 auto;
+  color:#d5af83;
+  font-size:12px;
+  text-decoration:none;
+  border-radius:50%;
+}
+.kkeopi-home .footer-staff-link:hover,
+.kkeopi-home .footer-staff-link:focus-visible {
+  color:#fff5e9;
+  background:rgba(255,245,233,.1);
+}
+.kkeopi-home .footer-staff-link:focus-visible {
+  outline:2px solid currentColor;
+  outline-offset:3px;
 }
