@@ -1,4 +1,12 @@
 /* Ordering-specific styles; shared storefront pages keep their own layout. */
+.gcash-qr-dialog { box-sizing:border-box; width:min(440px,calc(100% - 32px)); max-height:90dvh; margin:auto; padding:28px 24px 24px; border:1px solid #d8c6b0; border-radius:20px; background:#fffdf8; color:#513728; text-align:center; box-shadow:0 24px 80px #0005; overflow-y:auto; }
+.gcash-qr-dialog::backdrop { background:rgba(25,17,12,.7); }
+.gcash-qr-dialog h2 { margin:8px 28px 12px; font-size:24px; }
+.gcash-qr-dialog p { margin:0 0 16px; font-size:14px; }
+.gcash-qr-close { position:absolute; top:8px; right:8px; width:44px; height:44px; border:0; border-radius:50%; background:transparent; color:inherit; font-size:28px; cursor:pointer; }
+.gcash-qr-image { display:block; width:100%; height:auto; margin:0 auto 20px; }
+.gcash-qr-done { min-height:44px; width:100%; padding:12px 18px; border:0; border-radius:12px; background:#79553c; color:#fff; font:inherit; cursor:pointer; }
+.gcash-qr-dialog button:focus-visible { outline:3px solid #98633e; outline-offset:3px; }
 .ordering-page .foodcart-container { max-width:1240px; padding-top:40px; }
 .ordering-page .cart-board-header { margin-bottom:32px; }
 .ordering-page .cart-board-header h1 { margin:16px 0 12px; }

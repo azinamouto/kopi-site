@@ -36,12 +36,59 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
   }
 
+  // DOM Elements - Login Gate & Auth
+  const adminLoginScreen = document.getElementById('adminLoginScreen');
+  const adminNavbar = document.getElementById('adminNavbar');
+  const adminWorkspace = document.getElementById('adminWorkspace');
+  const adminLoginForm = document.getElementById('adminLoginForm');
+  const adminLoginEmail = document.getElementById('adminLoginEmail');
+  const adminLoginPassword = document.getElementById('adminLoginPassword');
+  const adminLoginError = document.getElementById('adminLoginError');
+  const adminLoginSubmitBtn = document.getElementById('adminLoginSubmitBtn');
+  const toggleAdminPasswordBtn = document.getElementById('toggleAdminPasswordBtn');
+  const adminLogoutBtn = document.getElementById('adminLogoutBtn');
+
   // DOM Elements - Navigation & Status
   const navOrdersBadge = document.getElementById('navOrdersBadge');
   const navProductsBadge = document.getElementById('navProductsBadge');
   const wsLiveIndicator = document.getElementById('wsLiveIndicator');
   const wsStatusText = document.getElementById('wsStatusText');
   const soundToggleBtn = document.getElementById('soundToggleBtn');
+
+  function isAuthenticated() {
+    return Boolean(client && client.isAdminAuthenticated());
+  }
+
+  function showLoginError(message) {
+    if (!adminLoginError) return;
+    adminLoginError.textContent = message || 'Invalid email or password.';
+    adminLoginError.classList.remove('d-none');
+  }
+
+  function hideLoginError() {
+    if (!adminLoginError) return;
+    adminLoginError.textContent = '';
+    adminLoginError.classList.add('d-none');
+  }
+
+  function setAuthView(authenticated) {
+    if (adminLoginScreen) adminLoginScreen.classList.toggle('d-none', authenticated);
+    if (adminNavbar) adminNavbar.classList.toggle('d-none', !authenticated);
+    if (adminWorkspace) adminWorkspace.classList.toggle('d-none', !authenticated);
+  }
+
+  function resetAdminConsoleData() {
+    allOrders = [];
+    allProducts = [];
+    if (ordersTableBody) ordersTableBody.innerHTML = '';
+    if (productsTableBody) productsTableBody.innerHTML = '';
+    if (kdsColPending) kdsColPending.innerHTML = '';
+    if (kdsColPreparing) kdsColPreparing.innerHTML = '';
+    if (kdsColReady) kdsColReady.innerHTML = '';
+    if (addProductModal) addProductModal.hide();
+    if (editProductModal) editProductModal.hide();
+    if (orderTicketModal) orderTicketModal.hide();
+  }
 
   // DOM Elements - Dashboard Stats
   const statTodayOrders = document.getElementById('statTodayOrders');
@@ -127,6 +174,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   // Keyboard shortcut: press '/' to focus search input
   document.addEventListener('keydown', (e) => {
+    if (!isAuthenticated()) return;
     if (
       e.key === '/' &&
       document.activeElement &&
@@ -271,6 +319,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
 
     client.on('order:created', (payload) => {
+      if (!isAuthenticated()) return;
       const order = payload.order || payload;
       if (!order || !order.id) return;
 
@@ -292,6 +341,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
 
     client.on('order:status_updated', (payload) => {
+      if (!isAuthenticated()) return;
       const order = payload.order || payload;
       if (!order) return;
       const targetId = String(order.order_id || order.id);
@@ -304,6 +354,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
 
     client.on('product:created', (prod) => {
+      if (!isAuthenticated()) return;
       if (!prod || !prod.id) return;
       if (!allProducts.some((p) => p.id === prod.id)) {
         allProducts.unshift(prod);
@@ -312,6 +363,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
 
     client.on('product:updated', (prod) => {
+      if (!isAuthenticated()) return;
       if (!prod || !prod.id) return;
       const idx = allProducts.findIndex((p) => p.id === prod.id);
       if (idx !== -1) {
@@ -321,11 +373,13 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
 
     client.on('product:deleted', ({ id }) => {
+      if (!isAuthenticated()) return;
       allProducts = allProducts.filter((p) => p.id !== id);
       renderProducts();
     });
 
     client.on('poll:tick', async () => {
+      if (!isAuthenticated()) return;
       try {
         const res = await client.getOrders();
         if (res && res.success && Array.isArray(res.data)) {
@@ -1013,5 +1067,89 @@ document.addEventListener('DOMContentLoaded', async () => {
   if (refreshProductsBtn) refreshProductsBtn.addEventListener('click', fetchProducts);
   if (retryProductsBtn) retryProductsBtn.addEventListener('click', fetchProducts);
 
-  await Promise.all([fetchOrders(), fetchProducts()]);
+  async function unlockAndLoadAdminConsole() {
+    setAuthView(true);
+    await Promise.all([fetchOrders(), fetchProducts()]);
+  }
+
+  if (toggleAdminPasswordBtn && adminLoginPassword) {
+    toggleAdminPasswordBtn.addEventListener('click', () => {
+      const showing = adminLoginPassword.type === 'text';
+      adminLoginPassword.type = showing ? 'password' : 'text';
+      toggleAdminPasswordBtn.setAttribute('aria-label', showing ? 'Show password' : 'Hide password');
+      toggleAdminPasswordBtn.innerHTML = showing
+        ? '<i class="fa-regular fa-eye"></i>'
+        : '<i class="fa-regular fa-eye-slash"></i>';
+    });
+  }
+
+  if (adminLoginForm) {
+    adminLoginForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      hideLoginError();
+
+      const email = adminLoginEmail ? adminLoginEmail.value.trim() : '';
+      const password = adminLoginPassword ? adminLoginPassword.value : '';
+
+      if (!email || !password) {
+        showLoginError('Please enter both email and password.');
+        if (!email && adminLoginEmail) adminLoginEmail.focus();
+        else if (adminLoginPassword) adminLoginPassword.focus();
+        return;
+      }
+
+      if (adminLoginSubmitBtn) {
+        adminLoginSubmitBtn.disabled = true;
+        adminLoginSubmitBtn.innerHTML =
+          '<span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span> Signing in...';
+      }
+
+      try {
+        if (!client || typeof client.adminLogin !== 'function') {
+          throw new Error('Authentication client unavailable.');
+        }
+        await client.adminLogin(email, password);
+        if (adminLoginPassword) {
+          adminLoginPassword.value = '';
+          adminLoginPassword.type = 'password';
+        }
+        if (toggleAdminPasswordBtn) {
+          toggleAdminPasswordBtn.setAttribute('aria-label', 'Show password');
+          toggleAdminPasswordBtn.innerHTML = '<i class="fa-regular fa-eye"></i>';
+        }
+        await unlockAndLoadAdminConsole();
+      } catch (err) {
+        showLoginError(err?.message || 'Invalid email or password.');
+        if (adminLoginPassword) {
+          adminLoginPassword.focus();
+          adminLoginPassword.select();
+        }
+      } finally {
+        if (adminLoginSubmitBtn) {
+          adminLoginSubmitBtn.disabled = false;
+          adminLoginSubmitBtn.innerHTML = '<i class="fa-solid fa-right-to-bracket"></i> Sign In';
+        }
+      }
+    });
+  }
+
+  if (adminLogoutBtn) {
+    adminLogoutBtn.addEventListener('click', () => {
+      if (client && typeof client.adminLogout === 'function') {
+        client.adminLogout();
+      }
+      resetAdminConsoleData();
+      hideLoginError();
+      setAuthView(false);
+      if (adminLoginPassword) adminLoginPassword.value = '';
+      if (adminLoginEmail) adminLoginEmail.focus();
+    });
+  }
+
+  if (isAuthenticated()) {
+    await unlockAndLoadAdminConsole();
+  } else {
+    setAuthView(false);
+    if (adminLoginEmail) adminLoginEmail.focus();
+  }
 });

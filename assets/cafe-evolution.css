@@ -4,7 +4,7 @@
 .customer-site :is(button,.buttons a) { transition:transform .25s cubic-bezier(.2,.8,.2,1),box-shadow .25s,background .25s; }
 .customer-site button:active,.customer-site .buttons a:active { transform:translateY(2px) scale(.98); }
 .customer-site .hero p { font-size:16px; }
-.hero-art { transform:translate3d(var(--parallax-x,0px),var(--parallax-y,0px),0); transition:transform .5s ease-out; }
+.home-picks>a,.cart-card { translate:var(--parallax-x,0px) var(--parallax-y,0px); will-change:translate; }
 .sketch-steam path { animation:steam-rise 3.6s ease-in-out infinite; }
 .sketch-steam path:nth-child(2),.brew-steam path:nth-child(2) { animation-delay:-1.2s; }
 .sketch-steam path:nth-child(3),.brew-steam path:nth-child(3) { animation-delay:-2.4s; }

@@ -882,9 +882,20 @@
                             <small id="phoneError" role="status" aria-live="polite" hidden style="color: #b42318;"></small>
                         </div>
                         <div class="input-field">
-                            <label for="custEmail">Email Address (Optional)</label>
-                            <input type="email" id="custEmail" placeholder="For optional e-receipt" autocomplete="email">
-                        </div>
+  <label for="custEmail">Email Address (Optional)</label>
+  <input 
+    type="email" 
+    id="custEmail" 
+    placeholder="For optional e-receipt" 
+    autocomplete="email"
+    maxlength="254"
+    pattern="[a-zA-Z0-9_%+\-]+(?:\.[a-zA-Z0-9_%+\-]+)*@(?:[a-zA-Z0-9](?:[a-zA-Z0-9\-]{0,61}[a-zA-Z0-9])?\.)+[a-zA-Z]{2,63}"
+    title="Please enter a valid email address with a domain extension (e.g., name@example.com)"
+    aria-describedby="emailHint emailError"
+  >
+  <small id="emailHint">Must include a valid domain extension.</small>
+  <small id="emailError" role="status" aria-live="polite" hidden style="color: #b42318;"></small>
+</div>
                         <div class="input-field full-width">
                             <label for="baristaNote">Barista Note / Request (Optional)</label>
                             <input type="text" id="baristaNote" placeholder="e.g. Less ice on drink 1, warm pastry first">
@@ -902,7 +913,7 @@
                             <div class="pay-icon"><i class="fa-solid fa-mobile-screen-button"></i></div>
                             <div class="pay-text">
                                 <span class="pay-name">GCash / Maya</span>
-                                <span class="pay-desc">Arrange payment at pickup</span>
+                                <span class="pay-desc">Tap to view the GCash QR code</span>
                             </div>
                         </label>
 
@@ -1055,6 +1066,14 @@
             </div>
         </div>
     </div>
+
+    <dialog class="gcash-qr-dialog" id="gcashQrDialog" aria-labelledby="gcashQrTitle" aria-describedby="gcashQrHint">
+        <button type="button" class="gcash-qr-close" id="gcashQrClose" aria-label="Close GCash QR code" autofocus>&times;</button>
+        <h2 id="gcashQrTitle">Pay with GCash</h2>
+        <p id="gcashQrHint">Scan this QR code using your GCash app.</p>
+        <img src="assets/images/gcash.jpg" alt="GCash payment QR code" class="gcash-qr-image">
+        <button type="button" class="gcash-qr-done" id="gcashQrDone">Back to checkout</button>
+    </dialog>
 
     <footer class="foodcart-footer">
         <p>© 2026 KKEOPI Korean Food Cart & Specialty Bar • Slow Sips & Good Moments</p>

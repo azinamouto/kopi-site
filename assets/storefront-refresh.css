@@ -14,9 +14,9 @@
 .coffee-tide { position:relative; height:var(--tide-height); overflow:hidden; pointer-events:none; }
 .coffee-tide svg { display:block; width:100%; height:calc(100% + 2px); position:absolute; bottom:-1px; overflow:hidden; transform-origin:bottom center; transform:scaleY(var(--tide-scale,1)); opacity:var(--tide-opacity,1); }
 .coffee-tide use { transform-box:view-box; transform-origin:bottom center; animation:coffee-flow 18s linear infinite; }
-.coffee-tide .tide-crema { translate:0 var(--tide-back,0px); }
-.coffee-tide .tide-caramel { animation-duration:24s; animation-direction:reverse; translate:0 calc(15px + var(--tide-mid,0px)); }
-.coffee-tide .tide-espresso { animation-duration:14s; translate:0 calc(30px + var(--tide-front,0px)); }
+.coffee-tide .tide-crema { translate:var(--tide-shift-back,0px) var(--tide-back,0px); will-change:translate; }
+.coffee-tide .tide-caramel { animation-duration:24s; animation-direction:reverse; translate:var(--tide-shift-mid,0px) calc(15px + var(--tide-mid,0px)); will-change:translate; }
+.coffee-tide .tide-espresso { animation-duration:14s; translate:var(--tide-shift-front,0px) calc(30px + var(--tide-front,0px)); will-change:translate; }
 @keyframes coffee-flow { from { transform:translateX(-100%); } to { transform:translateX(0); } }
 .coffee-footer.has-scroll-tide { padding-top:var(--tide-height); }
 .has-scroll-tide .coffee-tide { position:fixed; left:0; right:0; bottom:0; z-index:0; transform:translateY(var(--tide-dock,0px)); }

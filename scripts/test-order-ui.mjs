@@ -13,6 +13,9 @@ class Element {
   addEventListener(name, handler) { this.handlers[name] = handler; }
   setAttribute(name, value) { this.attributes[name] = value; }
   removeAttribute(name) { delete this.attributes[name]; }
+  setCustomValidity(message) { this.validationMessage = message; }
+  reportValidity() { return !this.validationMessage; }
+  focus() { this.focused = true; }
   append(...children) { children.forEach(child => this.appendChild(child)); }
   appendChild(child) { child.parent = this; this.children.push(child); }
   replaceChildren() { this.children = []; }
@@ -68,6 +71,35 @@ assert.equal(error.hidden, true);
 phone.value = '';
 phone.handlers.input();
 assert.equal(phone.value, '');
+
+const email = checkout.get('custEmail');
+const emailError = checkout.get('emailError');
+for (const value of ['name@example', 'name@example.', 'name@.com', 'name@example..com', 'name@-example.com', 'name@example.c', 'name@@example.com', 'name @example.com', 'name..test@example.com']) {
+  email.value = value;
+  email.handlers.blur();
+  assert.equal(emailError.hidden, false, `Reject ${value}`);
+  assert.match(email.validationMessage, /domain extension/);
+  assert.equal(email.attributes['aria-invalid'], 'true');
+}
+for (const value of ['', 'name@example.com', 'first.last+receipt@example.co.uk']) {
+  email.value = value;
+  email.handlers.input();
+  assert.equal(emailError.hidden, true, `Accept ${value}`);
+  assert.equal(email.validationMessage, '');
+  assert.equal(email.attributes['aria-invalid'], 'false');
+}
+email.value = ' name@example.com ';
+email.handlers.blur();
+assert.equal(email.value, 'name@example.com');
+assert.equal(emailError.hidden, true);
+
+checkout.document.querySelector = () => null;
+vm.runInContext('cartItems = [{ qty: 1, unitPrice: 100 }]', checkout.context);
+checkout.get('custName').value = 'Test Customer';
+email.value = 'name@example';
+await checkout.get('confirmPayBtn').handlers.click();
+assert.equal(email.focused, true, 'Invalid email blocks checkout and focuses the field');
+assert.equal(emailError.hidden, false);
 
 const tracker = await readFile(new URL('../assets/order-status.js', import.meta.url), 'utf8');
 for (const mode of ['unsupported', 'denied', 'granted', 'constructor-fails']) {
@@ -140,4 +172,4 @@ for (const mode of ['unsupported', 'denied', 'granted', 'constructor-fails']) {
   assert.equal(h.get('displayCurrentStatus').textContent, 'UNAVAILABLE');
   assert.match(h.get('statusMessageBanner').innerHTML, /retry/);
 }
-console.log('Passed: phone input, status pop-ups, permissions, deduplication, polling races, dismissal, and order switching.');
+console.log('Passed: email validation and checkout blocking, phone input, status pop-ups, permissions, deduplication, polling races, dismissal, and order switching.');

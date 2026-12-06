@@ -667,6 +667,30 @@ function initCheckoutAndCartSystem() {
     const downloadReceiptBtn = document.getElementById("downloadReceiptBtn");
     const phoneInput = document.getElementById('custPhone');
     const phoneError = document.getElementById('phoneError');
+    const emailInput = document.getElementById('custEmail');
+    const emailError = document.getElementById('emailError');
+
+    function validateEmail() {
+        if (!emailInput) return true;
+        const value = emailInput.value.trim();
+        const valid = !value || (value.length <= 254 && /^[a-zA-Z0-9_%+\-]+(?:\.[a-zA-Z0-9_%+\-]+)*@(?:[a-zA-Z0-9](?:[a-zA-Z0-9\-]{0,61}[a-zA-Z0-9])?\.)+[a-zA-Z]{2,63}$/.test(value));
+        const message = valid ? '' : 'Please enter a valid email address with a domain extension (e.g., name@example.com).';
+        emailInput.setCustomValidity(message);
+        emailInput.setAttribute('aria-invalid', String(!valid));
+        if (emailError) {
+            emailError.textContent = message;
+            emailError.hidden = valid;
+        }
+        return valid;
+    }
+
+    if (emailInput) {
+        emailInput.addEventListener('input', validateEmail);
+        emailInput.addEventListener('blur', () => {
+            emailInput.value = emailInput.value.trim();
+            validateEmail();
+        });
+    }
 
     function showPhoneReminder(message) {
         if (!phoneError) return;
@@ -754,7 +778,27 @@ function initCheckoutAndCartSystem() {
     }
 
     // 4. Close Modal
+    const gcashQrDialog = document.getElementById("gcashQrDialog");
+    const showGcashQr = () => {
+        if (gcashQrDialog && !gcashQrDialog.open) gcashQrDialog.showModal();
+    };
+    const closeGcashQr = () => {
+        if (gcashQrDialog?.open) gcashQrDialog.close();
+    };
+    document.getElementById("gcashQrClose")?.addEventListener("click", closeGcashQr);
+    document.getElementById("gcashQrDone")?.addEventListener("click", closeGcashQr);
+    gcashQrDialog?.addEventListener("click", event => {
+        if (event.target !== gcashQrDialog) return;
+        const bounds = gcashQrDialog.getBoundingClientRect();
+        if (event.clientX < bounds.left || event.clientX > bounds.right ||
+            event.clientY < bounds.top || event.clientY > bounds.bottom) closeGcashQr();
+    });
+    // Let Escape dismiss the QR dialog without closing checkout underneath it.
+    gcashQrDialog?.addEventListener("keydown", event => {
+        if (event.key === "Escape") event.stopPropagation();
+    });
     function closeCheckout() {
+        closeGcashQr();
         if (checkoutModal) checkoutModal.classList.remove("open");
         if (checkoutBackdrop) checkoutBackdrop.classList.remove("open");
     }
@@ -767,6 +811,9 @@ function initCheckoutAndCartSystem() {
             document.querySelectorAll(`input[name="${input.name}"]`).forEach(radio => {
                 radio.closest('label').classList.toggle('active', radio.checked);
             });
+            if (input.name === "paymentMethod" && input.checked && input.value.includes("GCash")) {
+                showGcashQr();
+            }
         });
     });
     document.getElementById('custName')?.addEventListener('input', event => {
@@ -807,6 +854,7 @@ function initCheckoutAndCartSystem() {
             pill.classList.add("active");
             const radio = pill.querySelector("input");
             if (radio) radio.checked = true;
+            if (radio?.value.includes("GCash")) showGcashQr();
         });
     });
 
@@ -836,7 +884,11 @@ function initCheckoutAndCartSystem() {
                 return;
             }
 
-            const emailInput = document.getElementById('custEmail');
+            if (!validateEmail()) {
+                emailInput.focus();
+                emailInput.reportValidity();
+                return;
+            }
             if (emailInput && !emailInput.reportValidity()) return;
             if (!/^[0-9]{0,12}$/.test(custPhone)) {
                 showPhoneReminder('Please enter digits only, up to a maximum of 12.');

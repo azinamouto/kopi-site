@@ -21,30 +21,51 @@ document.addEventListener("DOMContentLoaded", () => {
 /* ==========================================================
    1. INTERACTIVE LIQUID COFFEE CANVAS & AMBIENT ELEMENTS
 ========================================================== */
-// Only the outer wrapper moves; the illustration's own animation stays intact.
+// Spring the three scene layers independently; the cup's float animation stays intact.
 function initHeroCoffeeParallax(hero, motion, fine) {
+    if (hero.closest('.kkeopi-home')) return () => {};
     const wrapper = hero.querySelector('.cup-depth');
     if (!wrapper) return () => {};
-    const current = [0, 0, 0, 0, 0];
-    const target = [0, 0, 0, 0, 0];
+    const art = hero.querySelector('.hero-art');
+    const copy = hero.querySelector('.hero-copy');
+    const current = Array(9).fill(0);
+    const target = Array(9).fill(0);
+    const velocity = Array(9).fill(0);
     let frame = 0;
     let previousTime = 0;
     let visible = true;
+    let scrollProgress = 0;
+    let pointerX = 0;
+    let pointerY = 0;
     const clamp = value => Math.max(-1, Math.min(1, value));
     const enabled = () => motion.matches && visible && !document.hidden;
     const render = time => {
         frame = 0;
         if (!enabled()) return;
-        const blend = 1 - Math.exp(-Math.min(time - (previousTime || time - 16.67), 64) / 110);
+        const elapsed = Math.min((time - (previousTime || time - 16.67)) / 1000, .064);
         previousTime = time;
+        const steps = Math.max(1, Math.ceil(elapsed / .016));
+        const step = elapsed / steps;
         let moving = false;
-        current.forEach((value, i) => {
-            current[i] = value + (target[i] - value) * blend;
-            if (Math.abs(target[i] - current[i]) < .01) current[i] = target[i];
-            else moving = true;
-        });
-        const [x, y, rx, ry, z] = current;
-        wrapper.style.transform = `perspective(900px) translate3d(${x}px, ${y}px, ${z}px) rotateX(${rx}deg) rotateY(${ry}deg)`;
+        for (let iteration = 0; iteration < steps; iteration++) {
+            current.forEach((value, i) => {
+                velocity[i] += ((target[i] - value) * 120 - velocity[i] * 14) * step;
+                current[i] = value + velocity[i] * step;
+                if (Math.abs(target[i] - current[i]) < .015 && Math.abs(velocity[i]) < .015) {
+                    current[i] = target[i];
+                    velocity[i] = 0;
+                } else moving = true;
+            });
+        }
+        const [bgX, bgY, midX, midY, frontX, frontY, rx, ry, z] = current;
+        hero.style.setProperty('--parallax-bg-x', `${bgX}px`);
+        hero.style.setProperty('--parallax-bg-y', `${bgY}px`);
+        art.style.setProperty('--parallax-bg-x', `${bgX}px`);
+        art.style.setProperty('--parallax-bg-y', `${bgY}px`);
+        art.style.setProperty('--parallax-mid-x', `${midX}px`);
+        art.style.setProperty('--parallax-mid-y', `${midY}px`);
+        copy.style.transform = `translate3d(${frontX}px, ${frontY}px, 0)`;
+        wrapper.style.transform = `perspective(900px) translate3d(${frontX}px, ${frontY}px, ${z}px) rotateX(${rx}deg) rotateY(${ry}deg)`;
         if (moving) frame = requestAnimationFrame(render);
         else previousTime = 0;
     };
@@ -52,7 +73,9 @@ function initHeroCoffeeParallax(hero, motion, fine) {
         if (enabled() && !frame) frame = requestAnimationFrame(render);
     };
     const resetPointer = () => {
-        target.fill(0, 0, 4);
+        pointerX = pointerY = 0;
+        target.fill(0, 0, 8);
+        updateDepth();
         schedule();
     };
     const reset = () => {
@@ -60,12 +83,28 @@ function initHeroCoffeeParallax(hero, motion, fine) {
         frame = previousTime = 0;
         current.fill(0);
         target.fill(0);
+        velocity.fill(0);
+        ['--parallax-bg-x', '--parallax-bg-y'].forEach(key => hero.style.removeProperty(key));
+        ['--parallax-bg-x', '--parallax-bg-y', '--parallax-mid-x', '--parallax-mid-y'].forEach(key => art.style.removeProperty(key));
+        copy.style.removeProperty('transform');
         wrapper.style.removeProperty('transform');
+        updateDepth();
     };
     const updateDepth = () => {
         if (!enabled()) return;
         const rect = hero.getBoundingClientRect();
-        target[4] = -12 * Math.max(0, Math.min(1, -rect.top / rect.height));
+        scrollProgress = clamp(-rect.top / Math.max(rect.height, 1));
+        target[0] = pointerX * 4.4;
+        target[1] = pointerY * 3.2 - scrollProgress * 5.2;
+        target[3] = -scrollProgress * 13;
+        target[5] = -scrollProgress * 26;
+        target[2] = pointerX * 11;
+        target[3] += pointerY * 8;
+        target[4] = pointerX * 16;
+        target[5] += pointerY * 16;
+        target[6] = -pointerY * 5;
+        target[7] = pointerX * 5;
+        target[8] = -scrollProgress * 12;
         schedule();
     };
     hero.addEventListener('pointermove', event => {
@@ -73,8 +112,9 @@ function initHeroCoffeeParallax(hero, motion, fine) {
         const rect = hero.getBoundingClientRect();
         const x = clamp((event.clientX - rect.left) / rect.width * 2 - 1);
         const y = clamp((event.clientY - rect.top) / rect.height * 2 - 1);
-        target.splice(0, 4, x * 15, y * 15, -y * 5, x * 5);
-        schedule();
+        pointerX = x;
+        pointerY = y;
+        updateDepth();
     }, { passive:true });
     hero.addEventListener('pointerleave', resetPointer);
     hero.addEventListener('pointercancel', resetPointer);

@@ -112,8 +112,8 @@ adminSessions.set(defaultAdminToken, {
   createdAt: Date.now(),
 });
 
-const ADMIN_USER = process.env.ADMIN_USER || 'admin';
-const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || 'Admin1234';
+const ADMIN_USER = process.env.ADMIN_USER || 'kate.kkeopi.com';
+const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || 'kkeopi123';
 
 async function getAdminFromRequest(req: Request): Promise<{ username: string; role: 'ADMIN' } | null> {
   const authHeader = req.headers.authorization;
@@ -152,17 +152,18 @@ async function requireAdminAuth(req: Request, res: Response, next: () => void) {
 
 // Admin Auth Endpoints
 app.post('/api/admin/login', (req: Request, res: Response) => {
-  const { username, password } = req.body || {};
-  if (!username || !password) {
-    return res.status(400).json({ success: false, error: 'Username and password are required.' });
+  const { username, email, password } = req.body || {};
+  const loginIdentifier = String(username || email || '').trim().toLowerCase();
+  if (!loginIdentifier || !password) {
+    return res.status(400).json({ success: false, error: 'Email and password are required.' });
   }
 
-  if (username === ADMIN_USER && password === ADMIN_PASSWORD) {
+  if (loginIdentifier === ADMIN_USER.trim().toLowerCase() && password === ADMIN_PASSWORD) {
     const token = 'kopi_adm_' + Math.random().toString(36).substring(2) + Date.now().toString(36);
     const session: AdminSession = {
       token,
-      username,
-      name: 'CoffeeSys Barista Admin',
+      username: loginIdentifier,
+      name: 'Kate Lorene',
       role: 'ADMIN',
       createdAt: Date.now(),
     };
@@ -174,13 +175,14 @@ app.post('/api/admin/login', (req: Request, res: Response) => {
       token,
       user: {
         username: session.username,
+        email: session.username,
         name: session.name,
         role: 'ADMIN',
       },
     });
   }
 
-  return res.status(401).json({ success: false, error: 'Invalid admin username or password.' });
+  return res.status(401).json({ success: false, error: 'Invalid email or password.' });
 });
 
 app.post('/api/admin/logout', (req: Request, res: Response) => {
@@ -395,8 +397,8 @@ app.post('/api/orders', async (req: Request, res: Response) => {
     if (!finalName) {
       errors.customer_name = 'Buyer name is required.';
     }
-    if (finalEmail && !finalEmail.includes('@')) {
-      errors.customer_email = 'If provided, customer email must be a valid email address.';
+    if (finalEmail && (finalEmail.length > 254 || !/^[a-zA-Z0-9_%+\-]+(?:\.[a-zA-Z0-9_%+\-]+)*@(?:[a-zA-Z0-9](?:[a-zA-Z0-9\-]{0,61}[a-zA-Z0-9])?\.)+[a-zA-Z]{2,63}$/.test(finalEmail))) {
+      errors.customer_email = 'Please enter a valid email address with a domain extension (e.g., name@example.com).';
     }
     if (!Array.isArray(items) || items.length === 0) {
       errors.items = 'At least one order item is required.';

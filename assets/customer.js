@@ -53,9 +53,13 @@ document.addEventListener('DOMContentLoaded', () => {
   if (!tide) return;
   const footer = tide.closest('.coffee-footer');
   const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const waveCurrent = [0, 0, 0];
+  const waveTarget = [0, 0, 0];
+  const waveVelocity = [0, 0, 0];
   let frame = 0;
+  let previousTime = 0;
   const clamp = value => Math.max(0, Math.min(1, value));
-  function render() {
+  function render(time) {
     frame = 0;
     footer.classList.toggle('has-scroll-tide', !motion.matches);
     const height = tide.offsetHeight;
@@ -69,6 +73,36 @@ document.addEventListener('DOMContentLoaded', () => {
     tide.style.setProperty('--tide-back', (12 * (1 - progress)) + 'px');
     tide.style.setProperty('--tide-mid', (7 * (1 - progress)) + 'px');
     tide.style.setProperty('--tide-front', (3 * (1 - progress)) + 'px');
+    if (motion.matches) {
+      waveTarget.fill(0);
+      waveCurrent.fill(0);
+      waveVelocity.fill(0);
+      previousTime = 0;
+    } else {
+      waveTarget[0] = -18 * progress;
+      waveTarget[1] = -45 * progress;
+      waveTarget[2] = -90 * progress;
+      const elapsed = Math.min((time - (previousTime || time - 16.67)) / 1000, .064);
+      previousTime = time;
+      const steps = Math.max(1, Math.ceil(elapsed / .016));
+      const step = elapsed / steps;
+      let moving = false;
+      for (let iteration = 0; iteration < steps; iteration++) {
+        waveCurrent.forEach((value, index) => {
+          waveVelocity[index] += ((waveTarget[index] - value) * 120 - waveVelocity[index] * 14) * step;
+          waveCurrent[index] = value + waveVelocity[index] * step;
+          if (Math.abs(waveTarget[index] - waveCurrent[index]) < .015 && Math.abs(waveVelocity[index]) < .015) {
+            waveCurrent[index] = waveTarget[index];
+            waveVelocity[index] = 0;
+          } else moving = true;
+        });
+      }
+      if (moving) frame = requestAnimationFrame(render);
+      else previousTime = 0;
+    }
+    tide.style.setProperty('--tide-shift-back', `${waveCurrent[0]}px`);
+    tide.style.setProperty('--tide-shift-mid', `${waveCurrent[1]}px`);
+    tide.style.setProperty('--tide-shift-front', `${waveCurrent[2]}px`);
   }
   function schedule() {
     if (!frame) frame = requestAnimationFrame(render);

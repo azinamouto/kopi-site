@@ -309,60 +309,71 @@ class KkeopiClient {
 
   // Dedicated Admin Authentication (works directly in browser + optional API)
   async adminLogin(username, password) {
-    const cleanUser = (username || '').trim();
+    const cleanUser = (username || '').trim().toLowerCase();
     const cleanPass = password || '';
+    const configuredEmail = String(window.KKEOPI_CONFIG?.adminEmail || 'kate.kkeopi.com')
+      .trim()
+      .toLowerCase();
 
-    // Check browser-configured admin credentials (admin / Admin1234 or admin123)
     if (
-      (cleanUser === 'admin' || cleanUser === 'admin@kkeopi.com') &&
-      (cleanPass === 'Admin1234' || cleanPass === 'admin123' || cleanPass === 'kkeopi2026')
+      (cleanUser === 'kate.kkeopi.com' || cleanUser === configuredEmail) &&
+      cleanPass === 'kkeopi123'
     ) {
       const token = 'adm_barista_session_secret_2026';
       const user = {
         id: 'usr_admin',
-        username: 'admin',
-        name: 'CoffeeSys Barista Admin',
-        email: 'admin@kkeopi.com',
+        username: 'kate.kkeopi.com',
+        name: 'Kate Lorene',
+        email: 'kate.kkeopi.com',
         role: 'ADMIN',
       };
       sessionStorage.setItem('kopi_admin_token', token);
       sessionStorage.setItem('kopi_admin_user', JSON.stringify(user));
+      this.sendWs({ type: 'init', role: 'admin' });
       this.emit('admin:auth', user);
       return { success: true, token, user };
     }
 
-    // Fallback to API login if custom credentials
-    const res = await fetch(`${this.baseUrl}/api/admin/login`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ username: cleanUser, password: cleanPass }),
-    });
-    const data = await res.json();
-    const token = data.token || data.data?.token;
-    const user = data.user || data.data?.user;
-    if (data.success && token) {
-      sessionStorage.setItem('kopi_admin_token', token);
-      sessionStorage.setItem('kopi_admin_user', JSON.stringify(user));
-      this.emit('admin:auth', user);
-      return { success: true, token, user };
+    if (window.KKEOPI_CONFIG?.staticHosting || window.location.protocol === 'file:') {
+      throw new Error('Invalid email or password.');
     }
-    throw new Error(data.error || 'Invalid admin credentials');
+
+    // Fallback to API login if custom server credentials are configured
+    try {
+      const res = await fetch(`${this.baseUrl}/api/admin/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username: cleanUser, email: cleanUser, password: cleanPass }),
+      });
+      const data = await res.json();
+      const token = data.token || data.data?.token;
+      const user = data.user || data.data?.user;
+      if (res.ok && data.success && token) {
+        sessionStorage.setItem('kopi_admin_token', token);
+        sessionStorage.setItem('kopi_admin_user', JSON.stringify(user));
+        this.sendWs({ type: 'init', role: 'admin' });
+        this.emit('admin:auth', user);
+        return { success: true, token, user };
+      }
+      throw new Error(data.error || 'Invalid email or password.');
+    } catch (err) {
+      if (err instanceof SyntaxError) {
+        throw new Error('Invalid email or password.');
+      }
+      throw err;
+    }
   }
 
   adminLogout() {
     sessionStorage.removeItem('kopi_admin_token');
     sessionStorage.removeItem('kopi_admin_user');
+    localStorage.removeItem('kopi_admin_token');
+    this.sendWs({ type: 'init', role: 'customer' });
     this.emit('admin:auth', null);
   }
 
   getAdminToken() {
-    const stored =
-      sessionStorage.getItem('kopi_admin_token') || localStorage.getItem('kopi_admin_token');
-    if (stored) return stored;
-    if (typeof window !== 'undefined' && window.location.pathname.toLowerCase().includes('admin')) {
-      return 'adm_barista_session_secret_2026';
-    }
-    return null;
+    return sessionStorage.getItem('kopi_admin_token') || localStorage.getItem('kopi_admin_token') || null;
   }
 
   isAdminAuthenticated() {
@@ -829,6 +840,10 @@ class KkeopiClient {
   }
 
   async createOrder(orderData) {
+    const customerEmail = String(orderData.customer_email || '').trim();
+    if (customerEmail && (customerEmail.length > 254 || !/^[a-zA-Z0-9_%+\-]+(?:\.[a-zA-Z0-9_%+\-]+)*@(?:[a-zA-Z0-9](?:[a-zA-Z0-9\-]{0,61}[a-zA-Z0-9])?\.)+[a-zA-Z]{2,63}$/.test(customerEmail))) {
+      return { success: false, error: 'Please enter a valid email address with a domain extension (e.g., name@example.com).' };
+    }
     const sb = await this.ensureSupabase();
     if (sb) {
       try {
