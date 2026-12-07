@@ -712,10 +712,6 @@ body.kkeopi-home { --cream:#FFF4E8; --latte:#E8C7A3; --caramel:#C87944; --espres
 .kkeopi-home .foam-cloud:after { width:35px; height:35px; left:45px; top:-12px; }
 .kkeopi-home .cloud-one { left:-5%; top:48%; transform:rotate(-15deg); }
 .kkeopi-home .cloud-two { right:0; bottom:25%; scale:.65; transform:rotate(12deg); }
-.kkeopi-home .cup-steam { position:absolute; width:25%; left:35%; top:-4%; z-index:4; overflow:visible; }
-.kkeopi-home .cup-steam path { animation:home-steam 4s ease-in-out infinite; }
-.kkeopi-home .cup-steam path:nth-child(2) { animation-delay:-1.3s; }
-.kkeopi-home .cup-steam path:nth-child(3) { animation-delay:-2.6s; }
 .kkeopi-home .hero-scroll { position:absolute; bottom:28px; left:6%; display:flex; gap:25px; align-items:center; color:#795744; text-decoration:none; font-size:22px; }
 .kkeopi-home .hero-scroll span { font-size:8px; font-weight:600; letter-spacing:2px; }
 .kkeopi-home .home-picks { position:relative; max-width:1380px; margin:0 auto; padding:75px 6% 65px; display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:24px; border-top:0; scroll-margin-top:20px; }
@@ -740,7 +736,6 @@ body.kkeopi-home { --cream:#FFF4E8; --latte:#E8C7A3; --caramel:#C87944; --espres
 @keyframes hero-mesh-drift { from { background-position:0% 50%; } to { background-position:100% 30%; } }
 @keyframes home-cup-float { 0%,100% { transform:translateY(0) rotate(-6deg); } 50% { transform:translateY(-16px) rotate(-3deg); } }
 @keyframes home-bean { 0%,100% { translate:0 0; } 50% { translate:4px -13px; } }
-@keyframes home-steam { 0%,100% { opacity:.2; transform:translateY(6px); } 50% { opacity:.75; transform:translateY(-9px); } }
 @keyframes home-enter { from { opacity:0; transform:translateY(25px); } to { opacity:1; transform:translateY(0); } }
 @media(prefers-reduced-motion:no-preference) {
  .kkeopi-home .hero-copy>.eyebrow,.kkeopi-home .hero h1>*,.kkeopi-home .hero-copy>p,.kkeopi-home .buttons,.kkeopi-home .hero-note { animation:home-enter .85s both; }
@@ -977,16 +972,6 @@ body.kkeopi-home { --cream:#FFF4E8; --latte:#E8C7A3; --caramel:#C87944; --espres
   transform:perspective(900px) rotateX(var(--pointer-cup-x,0deg)) rotateY(var(--pointer-cup-y,0deg));
   transform-style:preserve-3d;
 }
-.kkeopi-home.coffee-story-ready .cup-rim-anchor {
- position:absolute;
- z-index:2;
- top:27%;
- left:62%;
- width:3px;
- height:3px;
- border-radius:50%;
- pointer-events:none;
-}
 .kkeopi-home.coffee-story-ready .hero-art .scene-curve,
 .kkeopi-home.coffee-story-ready .hero-art .foam-cloud,
 .kkeopi-home.coffee-story-ready .hero-art .bean-three,
@@ -995,39 +980,7 @@ body.kkeopi-home { --cream:#FFF4E8; --latte:#E8C7A3; --caramel:#C87944; --espres
 .kkeopi-home.coffee-story-ready .hero-art .art-caption { display:none; }
 .kkeopi-home.coffee-story-ready .hero-art .bean-one { left:5%; top:24%; }
 .kkeopi-home.coffee-story-ready .hero-art .bean-two { right:3%; bottom:13%; }
-.kkeopi-home.coffee-story-ready .coffee-liquid-stage { visibility:visible; }
-.kkeopi-home.coffee-story-ready .coffee-drop {
- top:0;
- left:0;
- width:clamp(34px,3.8vw,52px);
- overflow:visible;
- filter:drop-shadow(0 8px 8px #21140f50);
- transform-origin:50% 0%;
-}
-.kkeopi-home.coffee-story-ready .coffee-splash {
- top:57%;
- bottom:auto;
- width:min(640px,48vw);
- height:auto;
- left:50%;
- overflow:visible;
- opacity:0;
- transform:none;
- transform-origin:50% 90%;
- filter:drop-shadow(0 8px 10px #39241e25);
-}
-.kkeopi-home.coffee-story-ready .splash-ripples ellipse {
- transform-box:fill-box;
- transform-origin:center;
-}
-.kkeopi-home.coffee-story-ready .splash-crown {
- stroke:#9D4F30;
- stroke-width:1.5;
-}
-.kkeopi-home.coffee-story-ready .splash-droplets path {
- transform-box:fill-box;
- transform-origin:center;
-}
+.kkeopi-home.coffee-story-ready .coffee-steam-stage { visibility:visible; }
 .kkeopi-home.coffee-story-ready .hero-scroll { display:none; }
 .kkeopi-home.coffee-story-ready .home-picks {
  position:absolute;
@@ -1046,7 +999,7 @@ body.kkeopi-home { --cream:#FFF4E8; --latte:#E8C7A3; --caramel:#C87944; --espres
  overflow:hidden;
  isolation:isolate;
  border:0;
- background:var(--espresso);
+ background:linear-gradient(180deg,#684a37 0,#3A241E 15vh,var(--espresso) 100%);
  color:var(--cream);
  scroll-margin:0;
  will-change:transform;
@@ -1164,10 +1117,7 @@ body.kkeopi-home { --cream:#FFF4E8; --latte:#E8C7A3; --caramel:#C87944; --espres
  .kkeopi-home.coffee-story-ready .hero h1 { font-size:clamp(60px,13vw,86px); }
  .kkeopi-home.coffee-story-ready .hero-art { max-width:min(100%,390px); margin:0 auto 34px; }
  .kkeopi-home.coffee-story-ready .cup-depth { inset:2% 0 0; }
- .kkeopi-home.coffee-story-ready .cup-rim-anchor { top:32%; left:72%; }
- .kkeopi-home.coffee-story-ready .coffee-liquid-stage { top:62%; height:38%; }
- .kkeopi-home.coffee-story-ready .coffee-splash,
- .kkeopi-home.coffee-story-ready .coffee-drop { display:none; }
+ .kkeopi-home.coffee-story-ready .coffee-steam-stage { display:none; }
  .kkeopi-home.coffee-story-ready .home-picks {
    position:relative;
    inset:auto;
@@ -1190,7 +1140,7 @@ body.kkeopi-home { --cream:#FFF4E8; --latte:#E8C7A3; --caramel:#C87944; --espres
 @media(prefers-reduced-motion:reduce) {
  .kkeopi-home .skip-menu { transform:translate(-50%,-160%); }
  .kkeopi-home .skip-menu:focus { transform:translate(-50%,0); }
- .kkeopi-home .coffee-liquid-stage { display:none; }
+ .kkeopi-home .coffee-steam-stage { display:none; }
  .kkeopi-home .home-main { height:auto; overflow:visible; }
  .kkeopi-home .hero { min-height:100svh; }
  .kkeopi-home .home-picks { position:relative; }
@@ -1265,10 +1215,7 @@ body.kkeopi-home { --cream:#FFF4E8; --latte:#E8C7A3; --caramel:#C87944; --espres
 
 /* Scroll-driven coffee story; GSAP owns transforms while this scene is active. */
 .kkeopi-home {
-  --coffee-wave-caramel:#C87944;
-  --coffee-wave-latte:#E8C7A3;
   --coffee-wave-espresso:#3A241E;
-  --coffee-wave-foam:#FFF4E8;
 }
 .kkeopi-home.coffee-gsap-ready .hero-copy>.eyebrow,
 .kkeopi-home.coffee-gsap-ready .hero h1>*,
@@ -1380,7 +1327,7 @@ body.kkeopi-home { --cream:#FFF4E8; --latte:#E8C7A3; --caramel:#C87944; --espres
 .kkeopi-home.coffee-scene-pinned .liquid-nav {
   position:fixed;
 }
-.kkeopi-home .coffee-liquid-stage {
+.kkeopi-home .coffee-steam-stage {
   position:absolute;
   z-index:2;
   inset:0;
@@ -1388,41 +1335,17 @@ body.kkeopi-home { --cream:#FFF4E8; --latte:#E8C7A3; --caramel:#C87944; --espres
   visibility:hidden;
   pointer-events:none;
 }
-.kkeopi-home.coffee-gsap-ready .coffee-liquid-stage {
+.kkeopi-home.coffee-gsap-ready .coffee-steam-stage {
   visibility:visible;
 }
-.kkeopi-home .coffee-drop {
+.kkeopi-home .coffee-steam-canvas {
   position:absolute;
-  z-index:5;
-  top:25%;
-  left:50%;
-  width:clamp(34px,4vw,58px);
-  overflow:visible;
-  opacity:0;
-  filter:drop-shadow(0 10px 12px #39251d42);
-}
-.kkeopi-home .coffee-splash {
-  position:absolute;
-  z-index:4;
-  width:min(42vw,520px);
-  height:auto;
-  left:50%;
-  bottom:-1%;
-  overflow:visible;
-  opacity:0;
-  transform:translateX(-50%) scale(.25);
-  transform-origin:50% 90%;
-}
-.kkeopi-home .splash-rings ellipse:nth-child(2) {
-  transform-origin:150px 145px;
-}
-.kkeopi-home .coffee-liquid-canvas {
-  position:absolute;
-  z-index:1;
-  inset:0;
-  width:100%;
-  height:100%;
+  inset:-3%;
+  width:106%;
+  height:106%;
   display:block;
+  opacity:var(--steam-opacity,0);
+  filter:blur(3px);
 }
 .kkeopi-home .home-picks .pick-content {
   position:relative;
@@ -1507,12 +1430,9 @@ body.kkeopi-home { --cream:#FFF4E8; --latte:#E8C7A3; --caramel:#C87944; --espres
   .kkeopi-home .hero h1>.hero-line-mask {
     display:block!important;
   }
-  .kkeopi-home .coffee-splash {
-    width:min(62vw,360px);
-  }
 }
 @media(prefers-reduced-motion:reduce) {
-  .kkeopi-home .coffee-liquid-stage {
+  .kkeopi-home .coffee-steam-stage {
     display:none;
   }
   .kkeopi-home .home-picks>a {
@@ -1529,9 +1449,7 @@ body.kkeopi-home { --cream:#FFF4E8; --latte:#E8C7A3; --caramel:#C87944; --espres
   }
 }
 @media(max-width:700px) {
-  .kkeopi-home.coffee-gsap-ready .coffee-liquid-stage { top:62%; height:38%; }
-  .kkeopi-home.coffee-gsap-ready .coffee-drop,
-  .kkeopi-home.coffee-gsap-ready .coffee-splash { display:none; }
+  .kkeopi-home.coffee-gsap-ready .coffee-steam-stage { display:none; }
   .kkeopi-home.coffee-gsap-ready .hero-art .scene-curve,
   .kkeopi-home.coffee-gsap-ready .hero-art .foam-cloud,
   .kkeopi-home.coffee-gsap-ready .hero-art .bean-three,

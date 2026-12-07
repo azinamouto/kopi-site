@@ -616,7 +616,7 @@ class KkeopiClient {
   // =========================================================================
 
   // 1. PRODUCTS
-  async getProducts(category = '') {
+  async getProducts(category = '', { requireSupabase = false } = {}) {
     const sb = await this.ensureSupabase();
     if (sb) {
       try {
@@ -628,11 +628,13 @@ class KkeopiClient {
         if (!error && Array.isArray(data)) {
           return { success: true, data };
         }
+        if (requireSupabase) return { success: false, error: error?.message || 'Menu unavailable' };
       } catch (e) {
         console.warn('[Supabase] getProducts error:', e);
       }
     }
 
+    if (requireSupabase) return { success: false, error: 'Supabase menu unavailable' };
     // Fallback to backend API if available
     const url = category
       ? `${this.baseUrl}/api/products?category=${encodeURIComponent(category)}`
@@ -692,12 +694,6 @@ class KkeopiClient {
         }
         this.broadcastCrossTab('product:created', data);
         this.emit('product:created', data);
-        // Sync with backend if running
-        fetch(`${this.baseUrl}/api/products`, {
-          method: 'POST',
-          headers: this.getAuthHeaders(),
-          body: JSON.stringify(productData),
-        }).catch(() => {});
         return { success: true, data };
       } catch (err) {
         return { success: false, error: err.message || 'Failed to create product' };
@@ -731,11 +727,6 @@ class KkeopiClient {
         }
         this.broadcastCrossTab('product:updated', data);
         this.emit('product:updated', data);
-        fetch(`${this.baseUrl}/api/products/${id}`, {
-          method: 'PUT',
-          headers: this.getAuthHeaders(),
-          body: JSON.stringify(productData),
-        }).catch(() => {});
         return { success: true, data };
       } catch (err) {
         return { success: false, error: err.message || 'Failed to update product' };
@@ -760,10 +751,6 @@ class KkeopiClient {
         }
         this.broadcastCrossTab('product:deleted', { id });
         this.emit('product:deleted', { id });
-        fetch(`${this.baseUrl}/api/products/${id}`, {
-          method: 'DELETE',
-          headers: this.getAuthHeaders(),
-        }).catch(() => {});
         return { success: true };
       } catch (err) {
         return { success: false, error: err.message || 'Failed to delete product' };
@@ -851,6 +838,9 @@ class KkeopiClient {
         if (items.length === 0) {
           return { success: false, error: 'Your cart is empty.' };
         }
+        if (items.some(item => item.product_id == null || item.product_id === '')) {
+          return { success: false, error: 'A cart item is missing its menu ID.' };
+        }
 
         const customerName = String(orderData.customer_name || '').trim();
         if (!customerName) {
@@ -865,7 +855,7 @@ class KkeopiClient {
           const subtotal = Number(it.subtotal || price * qty);
           totalAmount += subtotal;
           return {
-            product_id: String(it.product_id || 'iced-latte').trim(),
+            product_id: String(it.product_id),
             product_name: String(it.product_name || 'Specialty Drink').trim(),
             quantity: qty,
             price,
@@ -925,16 +915,13 @@ class KkeopiClient {
           created_at: now,
         }));
 
-        let { data: insertedItems, error: itemsErr } = await sb
+        const { data: insertedItems, error: itemsErr } = await sb
           .from('order_items')
           .insert(itemsPayload)
           .select();
 
-        // If a custom product_id wasn't in `products` table, retry with product_id: null so FK never blocks order
         if (itemsErr) {
-          const fallbackPayload = itemsPayload.map((it) => ({ ...it, product_id: null }));
-          const retryRes = await sb.from('order_items').insert(fallbackPayload).select();
-          insertedItems = retryRes.data;
+          return { success: false, error: 'Could not save the order items. Please check the menu and try again.' };
         }
 
         const completeOrder = this.normalizeOrder({

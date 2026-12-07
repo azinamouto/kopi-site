@@ -6,19 +6,20 @@ document.addEventListener("DOMContentLoaded", () => {
     // Customer pages use lightweight CSS motion instead of a full-screen canvas.
     initSlidingNavIndicator();
     initMobileNavigation();
-    initCategoryFilters();
-    initCardChipInteractions();
+    const applyMenuFilters = initCategoryFilters();
     initCustomizerModalSystem();
     initCheckoutAndCartSystem();
-    initHeartFavorites();
     initGoogleAuthIntegration();
-    initLiveMenuSync();
+    initLiveMenuSync(applyMenuFilters);
 });
 
 /* ==========================================================================
    GLOBAL CART STATE
    ========================================================================== */
 let cartItems = [];
+let menuProducts = null;
+let menuState = 'loading';
+let refreshMenu;
 
 // Temporary active customizer session state
 let activeCustomizerState = {
@@ -42,31 +43,6 @@ let activeCustomizerState = {
     note: "",
     qty: 1
 };
-
-function resolveProductId(card, titleFallback = "") {
-    if (card) {
-        const attrId = card.getAttribute("data-product-id");
-        if (attrId) return attrId.trim();
-    }
-    const rawTitle = (titleFallback || card?.getAttribute("data-title") || card?.querySelector("h2")?.textContent || "").toLowerCase().trim();
-    const map = {
-        "caramel macchiato": "caramel-macchiato",
-        "hazelnut latte": "hazelnut-latte",
-        "matcha latte": "matcha-latte",
-        "strawberry cream latte": "strawberry-cream-latte",
-        "spanish latte": "spanish-latte",
-        "iced americano": "iced-americano",
-        "iced latte": "iced-latte",
-        "peach hibiscus tea": "peach-hibiscus-tea",
-        "butter croissant": "butter-croissant",
-        "artisan butter croissant": "butter-croissant",
-        "pain au chocolat": "pain-au-chocolat",
-        "spiced apple turnover": "apple-turnover",
-        "apple turnover": "apple-turnover"
-    };
-    if (map[rawTitle]) return map[rawTitle];
-    return rawTitle.replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "iced-latte";
-}
 
 /* ==========================================================================
    1. LIQUID CANVAS RIPPLE EFFECT
@@ -217,9 +193,13 @@ function initCategoryFilters() {
         });
         filters.forEach(chip => chip.setAttribute('aria-pressed', String(chip.classList.contains('active'))));
         const status = document.getElementById('menuResults');
-        if (status) status.textContent = `${count} ${count === 1 ? 'item' : 'items'}${query ? ` matching “${search.value.trim()}”` : ' to choose from'}`;
+        const emptyCatalog = menuProducts?.size === 0;
+        if (status) status.textContent = menuState === 'loading' ? 'Loading menu…'
+            : menuState === 'error' ? (menuProducts ? 'Showing the last loaded menu.' : 'Could not load the menu.')
+            : emptyCatalog ? 'No menu items are listed yet.'
+            : `${count} ${count === 1 ? 'item' : 'items'}${query ? ` matching “${search.value.trim()}”` : ' to choose from'}`;
         const empty = document.getElementById('menuEmpty');
-        if (empty) empty.hidden = count !== 0;
+        if (empty) empty.hidden = menuState !== 'ready' || emptyCatalog || count !== 0;
     };
     filters.forEach(chip => chip.addEventListener('click', () => {
         filters.forEach(c => c.classList.toggle('active', c === chip));
@@ -236,63 +216,27 @@ function initCategoryFilters() {
     const initial = Array.from(filters).find(chip => chip.dataset.filter === category);
     if (initial) initial.click();
     apply();
+    return apply;
 }
 
 /* ==========================================================================
    5. QUICK CARD CHIPS & QUANTITY STEPPERS
    ========================================================================== */
-function initCardChipInteractions() {
-    // 1. Quantity steppers on cards
-    document.querySelectorAll(".cart-card").forEach(card => {
-        const minusBtn = card.querySelector(".quantity .minus");
-        const plusBtn = card.querySelector(".quantity .plus");
-        const countSpan = card.querySelector(".quantity span");
-
-        if (minusBtn && plusBtn && countSpan) {
-            minusBtn.addEventListener("click", (e) => {
-                e.stopPropagation();
-                let val = parseInt(countSpan.textContent || "1", 10);
-                if (val > 1) {
-                    countSpan.textContent = val - 1;
-                }
-            });
-
-            plusBtn.addEventListener("click", (e) => {
-                e.stopPropagation();
-                let val = parseInt(countSpan.textContent || "1", 10);
-                countSpan.textContent = val + 1;
-            });
+function initCardChipInteractions(card) {
+    card.addEventListener("click", event => {
+        const button = event.target.closest(".quantity button, .quick-custom-preview .chip");
+        if (!button || button.disabled) return;
+        event.stopPropagation();
+        if (button.matches(".chip")) {
+            const chips = button.closest(".chips");
+            chips.querySelectorAll(".chip").forEach(chip => chip.classList.toggle("active", chip === button));
+            if (chips.matches(".size-chips")) {
+                card.querySelector(".price-tag").textContent = `₱${Number(card.dataset.basePrice) + Number(button.dataset.extra)}`;
+            }
+        } else {
+            const count = card.querySelector(".quantity span");
+            count.textContent = Math.max(1, Number(count.textContent) + (button.matches(".plus") ? 1 : -1));
         }
-
-        // 2. Chip toggles on card + Live Price Update
-        const sizeChips = card.querySelectorAll(".size-chips .chip");
-        const priceTag = card.querySelector(".price-tag");
-        const basePrice = parseInt(card.getAttribute("data-base-price") || "150", 10);
-
-        sizeChips.forEach(chip => {
-            chip.addEventListener("click", (e) => {
-                e.stopPropagation();
-                sizeChips.forEach(c => c.classList.remove("active"));
-                chip.classList.add("active");
-
-                const extra = parseInt(chip.getAttribute("data-extra") || "0", 10);
-                if (priceTag) {
-                    priceTag.textContent = `₱${basePrice + extra}`;
-                }
-            });
-        });
-
-        const otherChips = card.querySelectorAll(".quick-custom-preview .chip-row:not(:has(.size-chips)) .chip");
-        otherChips.forEach(chip => {
-            chip.addEventListener("click", (e) => {
-                e.stopPropagation();
-                const parentRow = chip.closest(".chips");
-                if (parentRow) {
-                    parentRow.querySelectorAll(".chip").forEach(c => c.classList.remove("active"));
-                    chip.classList.add("active");
-                }
-            });
-        });
     });
 }
 
@@ -401,19 +345,16 @@ function initCustomizerModalSystem() {
     }
 
     // Wire Card "Customize" Trigger Buttons
-    document.querySelectorAll(".customize-trigger-btn").forEach(btn => {
-        btn.addEventListener("click", () => {
-            const card = btn.closest(".cart-card");
-            if (!card) return;
-            openCustomizerForCard(card);
-        });
+    document.querySelector(".products-grid")?.addEventListener("click", event => {
+        const button = event.target.closest(".customize-trigger-btn");
+        if (button && !button.disabled) openCustomizerForCard(button.closest(".cart-card"));
     });
 }
 
 function openCustomizerForCard(card) {
     const title = card.getAttribute("data-title") || card.querySelector("h2")?.textContent || "Drink";
-    const productId = resolveProductId(card, title);
-    const basePrice = parseInt(card.getAttribute("data-base-price") || "150", 10);
+    const productId = card.dataset.productId;
+    const basePrice = Number(card.dataset.basePrice);
     const category = card.getAttribute("data-category") || "signature";
     const type = card.getAttribute("data-type") || (category === "pastries" ? "pastry" : "coffee");
     const img = card.querySelector("img")?.src || "";
@@ -462,7 +403,7 @@ function openCustomizerForCartItem(index) {
     activeCustomizerState = {
         mode: "edit",
         cartIndex: index,
-        productId: item.productId || resolveProductId(null, item.title),
+        productId: item.productId,
         basePrice: item.basePrice || item.unitPrice,
         title: item.title,
         category: item.category || "signature",
@@ -589,6 +530,16 @@ function showCustomizerModal() {
 }
 
 function saveCustomizerState() {
+    const product = menuProducts?.get(activeCustomizerState.productId);
+    if (product?.is_available !== true) {
+        showToast("This item is no longer available.");
+        return;
+    }
+    if (Number(product.price) !== activeCustomizerState.basePrice ||
+        normalizeMenuCategory(product.category) !== activeCustomizerState.category) {
+        showToast("This item changed. Reopen it from the menu for the current options.");
+        return;
+    }
     const isPastry = activeCustomizerState.category === "pastries" || activeCustomizerState.type === "pastry";
     let addonsTotal = activeCustomizerState.addons.reduce((sum, a) => sum + a.price, 0);
 
@@ -613,8 +564,8 @@ function saveCustomizerState() {
     const customsSummary = customsList.join(" • ");
 
     const cartItem = {
-        id: `${activeCustomizerState.title}-${customsSummary}`,
-        productId: activeCustomizerState.productId || resolveProductId(null, activeCustomizerState.title),
+        id: JSON.stringify([activeCustomizerState.productId, customsSummary]),
+        productId: activeCustomizerState.productId,
         title: activeCustomizerState.title,
         basePrice: activeCustomizerState.basePrice,
         unitPrice: unitPrice,
@@ -736,13 +687,17 @@ function initCheckoutAndCartSystem() {
     }
 
     // 1. "+ Add to Cart" buttons on cards
-    document.querySelectorAll(".cart.add-btn").forEach(button => {
-        button.addEventListener("click", () => {
+    document.querySelector(".products-grid")?.addEventListener("click", event => {
+        const button = event.target.closest(".cart.add-btn, .buy-now-btn");
+        if (button && !button.disabled) {
             const card = button.closest(".cart-card");
-            if (!card) return;
-
             const item = extractQuickCardData(card);
-            addItemToCart(item);
+            if (!addItemToCart(item)) return;
+            bounceCart();
+            if (button.matches(".buy-now-btn")) {
+                openCheckoutModal();
+                return;
+            }
             button.classList.add('just-added');
             const originalLabel = button.dataset.restingLabel || button.innerHTML;
             button.dataset.restingLabel = originalLabel;
@@ -753,21 +708,7 @@ function initCheckoutAndCartSystem() {
                 button.classList.remove('just-added');
             }, 1400);
             showToast(`Added ${item.qty}× ${item.title} to cart!`);
-            bounceCart();
-        });
-    });
-
-    // 2. "⚡ Buy Now" buttons (Instant Add & Open Checkout)
-    document.querySelectorAll(".buy-now-btn").forEach(button => {
-        button.addEventListener("click", () => {
-            const card = button.closest(".cart-card");
-            if (!card) return;
-
-            const item = extractQuickCardData(card);
-            addItemToCart(item);
-            bounceCart();
-            openCheckoutModal();
-        });
+        }
     });
 
     // 3. Floating Cart Trigger
@@ -867,6 +808,7 @@ function initCheckoutAndCartSystem() {
                 return;
             }
 
+            const orderItems = cartItems.map(item => ({ ...item }));
             const totalAmount = calculateCartTotal();
             const selectedPayment = document.querySelector('input[name="paymentMethod"]:checked')?.value || "GCash / Maya";
             const selectedPickup = document.querySelector('input[name="pickupStyle"]:checked')?.value || "To-Go Cup & Bag";
@@ -900,7 +842,9 @@ function initCheckoutAndCartSystem() {
             const barFill = confirmPayBtn.querySelector(".loader-bar-fill");
 
             if (barFill) barFill.style.width = "0%";
-            setTimeout(() => { if (barFill) barFill.style.width = "40%"; }, 50);
+            setTimeout(() => {
+                if (barFill && confirmPayBtn.classList.contains("is-brewing") && barFill.style.width === "0%") barFill.style.width = "40%";
+            }, 50);
             if (loaderText) loaderText.textContent = "Sending your order...";
 
             // Map cart items into API payload
@@ -909,8 +853,8 @@ function initCheckoutAndCartSystem() {
                 customer_email: custEmail || null,
                 user_id: window.kopiClient?.getCurrentUser()?.id || null,
                 notes: `${selectedPickup} • Phone: ${custPhone || 'N/A'} • Note: ${baristaNote || 'None'} • Payment: ${selectedPayment}`,
-                items: cartItems.map(item => ({
-                    product_id: item.productId || resolveProductId(null, item.title),
+                items: orderItems.map(item => ({
+                    product_id: item.productId,
                     product_name: `${item.title} (${item.customsSummary})`,
                     price: item.unitPrice,
                     quantity: item.qty,
@@ -922,6 +866,22 @@ function initCheckoutAndCartSystem() {
 
             try {
                 if (window.kopiClient) {
+                    const products = await refreshMenu?.();
+                    const unavailable = products && orderItems.some(item => products.get(item.productId)?.is_available !== true);
+                    const changed = products && !unavailable && orderItems.some(item => {
+                        const product = products.get(item.productId);
+                        return item.basePrice !== Number(product.price) || item.title !== product.name ||
+                            item.category !== normalizeMenuCategory(product.category);
+                    });
+                    if (!products || unavailable || changed) {
+                        confirmPayBtn.classList.remove("is-brewing");
+                        if (barFill) barFill.style.width = "0%";
+                        if (products) renderCartModal();
+                        showToast(!products ? "Could not verify menu availability. Please try again."
+                            : unavailable ? "Remove unavailable items before ordering."
+                            : "The menu changed. Remove and re-add changed items before ordering.");
+                        return;
+                    }
                     if (barFill) barFill.style.width = "75%";
                     if (loaderText) loaderText.textContent = "Letting our team know...";
                     const res = await window.kopiClient.createOrder(orderPayload);
@@ -973,9 +933,9 @@ function initCheckoutAndCartSystem() {
                 }
 
                 if (receiptItemsListEl) {
-                    receiptItemsListEl.innerHTML = cartItems.map(item => `
+                    receiptItemsListEl.innerHTML = orderItems.map(item => `
                         <div class="receipt-item-row">
-                            <span><strong>${item.qty}×</strong> ${item.title} (${item.customsSummary})</span>
+                            <span><strong>${item.qty}×</strong> ${escapeHtml(item.title)} (${escapeHtml(item.customsSummary)})</span>
                             <span>₱${item.unitPrice * item.qty}</span>
                         </div>
                     `).join("");
@@ -1024,8 +984,8 @@ function initCheckoutAndCartSystem() {
 
 function extractQuickCardData(card) {
     const title = card.getAttribute("data-title") || card.querySelector("h2")?.textContent || "Specialty Drink";
-    const productId = resolveProductId(card, title);
-    const basePrice = parseInt(card.getAttribute("data-base-price") || "150", 10);
+    const productId = card.dataset.productId;
+    const basePrice = Number(card.dataset.basePrice);
     const category = card.getAttribute("data-category") || "signature";
     const type = card.getAttribute("data-type") || (category === "pastries" ? "pastry" : "coffee");
     const img = card.querySelector("img")?.src || "";
@@ -1054,7 +1014,7 @@ function extractQuickCardData(card) {
     const qty = parseInt(card.querySelector(".quantity span")?.textContent || "1", 10);
 
     return {
-        id: `${title}-${customsSummary}`,
+        id: JSON.stringify([productId, customsSummary]),
         productId,
         title,
         basePrice,
@@ -1078,14 +1038,16 @@ function extractQuickCardData(card) {
 }
 
 function addItemToCart(newItem) {
+    if (menuProducts?.get(newItem.productId)?.is_available !== true) return false;
     const existing = cartItems.find(i => i.id === newItem.id);
     if (existing) {
-        existing.qty += newItem.qty;
+        Object.assign(existing, newItem, { qty: existing.qty + newItem.qty });
     } else {
         cartItems.push({ ...newItem });
     }
     updateCartBadge();
     renderCartModal();
+    return true;
 }
 
 function updateCartBadge() {
@@ -1164,10 +1126,10 @@ function renderCartModal() {
     itemsListEl.innerHTML = cartItems.map((item, index) => `
         <div class="cart-item-row" data-index="${index}">
             <div class="item-thumb-col">
-                <img src="${item.img}" alt="${item.title}">
+                <img src="${escapeHtml(item.img)}" alt="${escapeHtml(item.title)}">
                 <div class="item-details">
-                    <span class="item-name">${item.title}</span>
-                    <span class="item-customs">${item.customsSummary}</span>
+                    <span class="item-name">${escapeHtml(item.title)}${menuProducts?.get(item.productId)?.is_available === true ? '' : ' (Unavailable)'}</span>
+                    <span class="item-customs">${escapeHtml(item.customsSummary)}</span>
                     <button class="item-edit-btn" data-index="${index}" title="Edit Customizations">
                         <i class="fa-solid fa-sliders"></i> Edit
                     </button>
@@ -1263,24 +1225,16 @@ function showToast(message) {
 /* ==========================================================================
    8. FAVORITE HEARTS
    ========================================================================== */
-function initHeartFavorites() {
-    document.querySelectorAll(".heart").forEach(heart => {
-        heart.addEventListener("click", (e) => {
-            e.stopPropagation();
-            heart.classList.toggle("active");
-            heart.setAttribute("aria-pressed", String(heart.classList.contains("active")));
-            const icon = heart.querySelector("i");
-            if (icon) {
-                if (heart.classList.contains("active")) {
-                    icon.classList.remove("fa-regular");
-                    icon.classList.add("fa-solid");
-                    showToast("Saved to favorites!");
-                } else {
-                    icon.classList.remove("fa-solid");
-                    icon.classList.add("fa-regular");
-                }
-            }
-        });
+function initHeartFavorites(card) {
+    const heart = card.querySelector(".heart");
+    heart.addEventListener("click", event => {
+        event.stopPropagation();
+        const active = heart.classList.toggle("active");
+        heart.setAttribute("aria-pressed", String(active));
+        const icon = heart.querySelector("i");
+        icon.classList.toggle("fa-solid", active);
+        icon.classList.toggle("fa-regular", !active);
+        if (active) showToast("Saved to favorites!");
     });
 }
 
@@ -1371,62 +1325,120 @@ function escapeHtml(str) {
 /* ==========================================================================
    10. LIVE DATABASE MENU SYNC (Products CRUD & Availability)
    ========================================================================== */
-async function initLiveMenuSync() {
-    const client = window.kopiClient;
-    if (!client) return;
+function normalizeMenuCategory(category) {
+    const key = String(category ?? '').trim().toLowerCase().replace(/[\s_]+/g, '-');
+    return key === 'coffee' ? 'signature' : key;
+}
 
-    async function syncProductsFromApi() {
+function menuImageUrl(value) {
+    if (value) {
         try {
-            const res = await client.getProducts();
-            if (!res || !res.success || !Array.isArray(res.data)) return;
+            const url = new URL(value, document.baseURI);
+            if (['https:', 'http:'].includes(url.protocol)) return url.href;
+        } catch {}
+    }
+    return 'https://images.unsplash.com/photo-1517701604599-bb29b565090c?auto=format&fit=crop&w=800&q=80';
+}
 
-            const grid = document.querySelector(".products-grid");
-            if (!grid) return;
+function updateMenuCard(card, id, product) {
+    const category = normalizeMenuCategory(product.category);
+    const pastry = category === 'pastries';
+    if (pastry !== (card.dataset.type === 'pastry')) {
+        const details = card.querySelector('.quick-custom-preview');
+        const template = document.getElementById(pastry ? 'pastryOptionsTemplate' : 'menuCardTemplate');
+        details.querySelectorAll('.chip-row').forEach(row => row.remove());
+        details.querySelector('summary span').textContent = pastry ? 'Serving preference' : 'Size & preferences';
+        template.content.querySelectorAll('.chip-row').forEach(row => details.append(row.cloneNode(true)));
+    }
+    Object.assign(card.dataset, {
+        productId: id, category, type: pastry ? 'pastry' : category === 'non-coffee' ? 'tea' : 'coffee',
+        title: product.name ?? '', basePrice: Number(product.price)
+    });
+    card.querySelector('h2').textContent = card.dataset.title;
+    card.querySelector('.desc').textContent = product.description ?? '';
+    const img = card.querySelector('img');
+    const url = menuImageUrl(product.image);
+    if (img.src !== url) img.src = url;
+    img.alt = card.dataset.title;
+    const extra = Number(card.querySelector('.size-chips .active')?.dataset.extra ?? 0);
+    card.querySelector('.price-tag').textContent = `₱${Number(product.price) + extra}`;
+    const available = product.is_available === true;
+    const add = card.querySelector('.add-btn');
+    const label = '<i class="fa-solid fa-plus" aria-hidden="true"></i> Add to Cart';
+    add.dataset.restingLabel = label;
+    if (add.disabled !== !available || !add.classList.contains('just-added')) {
+        add.classList.remove('just-added');
+        clearTimeout(add.addedTimer);
+        add.innerHTML = available ? label : '<i class="fa-solid fa-ban" aria-hidden="true"></i> Sold Out';
+    }
+    card.style.opacity = available ? '' : '0.6';
+    const badge = card.querySelector('.tag-badge');
+    badge.hidden = available;
+    badge.textContent = available ? '' : 'Sold Out';
+    card.querySelectorAll('.cart-actions button, .quick-custom-preview .chip').forEach(button => {
+        button.disabled = !available;
+    });
+}
 
-            res.data.forEach(prod => {
-                let card = grid.querySelector(`.cart-card[data-product-id="${prod.id}"]`);
-                if (card) {
-                    // Sync price, title, description, image, and availability on existing card
-                    card.setAttribute("data-base-price", String(prod.price));
-                    const priceTag = card.querySelector(".price-tag");
-                    if (priceTag) {
-                        priceTag.setAttribute("data-base", String(prod.price));
-                        const activeSize = card.querySelector(".size-chips .chip.active");
-                        const extra = activeSize ? parseInt(activeSize.getAttribute("data-extra") || "0", 10) : 0;
-                        priceTag.textContent = `₱${Number(prod.price) + extra}`;
-                    }
-                    const addBtn = card.querySelector(".cart.add-btn");
-                    const buyBtn = card.querySelector(".buy-now-btn");
-                    if (!prod.is_available) {
-                        card.style.opacity = "0.6";
-                        if (addBtn) {
-                            addBtn.disabled = true;
-                            addBtn.innerHTML = `<i class="fa-solid fa-ban"></i> Sold Out`;
+function initLiveMenuSync(applyMenuFilters) {
+    const client = window.kopiClient;
+    const grid = document.querySelector('.products-grid');
+    const template = document.getElementById('menuCardTemplate');
+    const errorMessage = document.getElementById('menuError');
+    const cards = new Map();
+    let pending = false;
+    let inFlight;
+
+    function sync() {
+        pending = true;
+        if (inFlight) return inFlight;
+        inFlight = (async () => {
+            do {
+                pending = false;
+                try {
+                    const result = await client?.getProducts('', { requireSupabase: true });
+                    if (!result?.success || !Array.isArray(result.data)) throw new Error('Menu unavailable');
+                    menuProducts = new Map(result.data.map(product => [String(product.id), product]));
+                    for (const [id, card] of cards) {
+                        if (!menuProducts.has(id)) {
+                            card.remove();
+                            cards.delete(id);
                         }
-                        if (buyBtn) buyBtn.disabled = true;
-                    } else {
-                        card.style.opacity = "1";
-                        if (addBtn) {
-                            addBtn.disabled = false;
-                            addBtn.innerHTML = `<i class="fa-solid fa-plus" aria-hidden="true"></i> Add to Cart`;
-                        }
-                        if (buyBtn) buyBtn.disabled = false;
                     }
+                    for (const [id, product] of menuProducts) {
+                        let card = cards.get(id);
+                        if (card) {
+                            updateMenuCard(card, id, product);
+                        } else {
+                            card = template.content.firstElementChild.cloneNode(true);
+                            updateMenuCard(card, id, product);
+                            initCardChipInteractions(card);
+                            initHeartFavorites(card);
+                            cards.set(id, card);
+                            grid.append(card);
+                        }
+                    }
+                    menuState = 'ready';
+                } catch {
+                    menuState = 'error';
                 }
-            });
-        } catch {
-            // Static menu cards remain active if offline
-        }
+                grid.setAttribute('aria-busy', 'false');
+                errorMessage.hidden = menuState !== 'error';
+                applyMenuFilters();
+            } while (pending);
+            return menuState === 'ready' ? menuProducts : null;
+        })().finally(() => { inFlight = null; });
+        return inFlight;
     }
 
-    await syncProductsFromApi();
-
-    client.on("product:created", () => syncProductsFromApi());
-    client.on("product:updated", () => syncProductsFromApi());
-    client.on("product:deleted", ({ id }) => {
-        const card = document.querySelector(`.cart-card[data-product-id="${id}"]`);
-        if (card) card.remove();
-    });
+    refreshMenu = sync;
+    for (const event of ['product:created', 'product:updated', 'product:deleted']) client?.on(event, sync);
+    document.getElementById('retryMenu').addEventListener('click', sync);
+    const refreshVisibleMenu = () => { if (!document.hidden) sync(); };
+    document.addEventListener('visibilitychange', refreshVisibleMenu);
+    window.addEventListener('pageshow', event => { if (event.persisted) sync(); });
+    setInterval(refreshVisibleMenu, 15000);
+    sync();
 }
 
 

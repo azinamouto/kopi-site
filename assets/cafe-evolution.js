@@ -2,7 +2,10 @@
 document.addEventListener('DOMContentLoaded', () => {
   const motion = matchMedia('(prefers-reduced-motion: no-preference)');
   const pointer = matchMedia('(hover: hover) and (pointer: fine)');
-  document.querySelectorAll('.cart-card, .home-picks>a').forEach(surface => {
+  const surfaceCleanups = new WeakMap();
+  function mountSurface(surface) {
+    const controller = new AbortController();
+    const options = {passive:true, signal:controller.signal};
     const current = [0, 0, 0, 0];
     const target = [0, 0, 0, 0];
     const velocity = [0, 0, 0, 0];
@@ -59,19 +62,19 @@ document.addEventListener('DOMContentLoaded', () => {
       frame = requestAnimationFrame(render);
       surface.style.setProperty('--highlight-x', `${(x + .5) * 100}%`);
       surface.style.setProperty('--highlight-y', `${(y + .5) * 100}%`);
-    }, {passive:true});
+    }, options);
     surface.addEventListener('pointerleave', () => {
       pointerY = 0;
       target[0] = target[2] = target[3] = 0;
       updateScroll();
       ['--highlight-x','--highlight-y'].forEach(key => surface.style.removeProperty(key));
-    });
+    }, options);
     surface.addEventListener('pointercancel', () => {
       pointerY = 0;
       target[0] = target[2] = target[3] = 0;
       updateScroll();
-    });
-    window.addEventListener('scroll', updateScroll, {passive:true});
+    }, options);
+    window.addEventListener('scroll', updateScroll, options);
     motion.addEventListener('change', () => {
       if (motion.matches) {
         updateScroll();
@@ -83,19 +86,38 @@ document.addEventListener('DOMContentLoaded', () => {
       target.fill(0);
       velocity.fill(0);
       ['--parallax-x','--parallax-y','--tilt-x','--tilt-y','--highlight-x','--highlight-y'].forEach(key => surface.style.removeProperty(key));
-    });
+    }, options);
     updateScroll();
-  });
-  if ('IntersectionObserver' in window) {
-    const observer = new IntersectionObserver(entries => entries.forEach(entry => {
-      if (!entry.isIntersecting) return;
-      if (motion.matches) entry.target.classList.add('reveal-in');
-      observer.unobserve(entry.target);
-    }), {threshold:.08});
-    document.querySelectorAll('.home-picks>a,.cart-card').forEach((element, index) => {
-      element.style.animationDelay = `${element.matches('.home-picks>a') ? index * 110 : index % 3 * 65}ms`;
-      observer.observe(element);
+    surfaceCleanups.set(surface, () => {
+      controller.abort();
+      cancelAnimationFrame(frame);
     });
+  }
+  const observer = 'IntersectionObserver' in window ? new IntersectionObserver(entries => entries.forEach(entry => {
+    if (!entry.isIntersecting) return;
+    if (motion.matches) entry.target.classList.add('reveal-in');
+    observer.unobserve(entry.target);
+  }), {threshold:.08}) : null;
+  function mount(element, index) {
+    if (surfaceCleanups.has(element)) return;
+    mountSurface(element);
+    element.style.animationDelay = `${element.matches('.home-picks>a') ? index * 110 : index % 3 * 65}ms`;
+    observer?.observe(element);
+  }
+  document.querySelectorAll('.home-picks>a,.cart-card').forEach(mount);
+  const grid = document.querySelector('.products-grid');
+  if (grid) {
+    new MutationObserver(records => {
+      for (const record of records) {
+        record.removedNodes.forEach(element => {
+          if (element.parentElement === grid || !surfaceCleanups.has(element)) return;
+          observer?.unobserve(element);
+          surfaceCleanups.get(element)();
+          surfaceCleanups.delete(element);
+        });
+      }
+      grid.querySelectorAll('.cart-card').forEach(mount);
+    }).observe(grid, {childList:true});
   }
   // Existing filters own visibility; animate their newly visible results.
   document.querySelectorAll('.filter-chip, #resetMenu').forEach(control => control.addEventListener('click', () => {

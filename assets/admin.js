@@ -956,6 +956,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   if (addProductForm) {
     addProductForm.addEventListener('submit', async (e) => {
       e.preventDefault();
+      if (saveAddProductBtn.disabled) return;
       addProductError.classList.add('d-none');
       saveAddProductBtn.disabled = true;
       saveAddProductBtn.textContent = 'Saving...';
@@ -972,7 +973,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       try {
         const res = await client.createProduct(payload);
         if (res.success && res.data) {
-          allProducts.unshift(res.data);
+          if (!allProducts.some(product => product.id === res.data.id)) allProducts.unshift(res.data);
           renderProducts();
           if (addProductModal) addProductModal.hide();
           addProductForm.reset();
@@ -1135,6 +1136,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   if (adminLogoutBtn) {
     adminLogoutBtn.addEventListener('click', () => {
+      if (!window.confirm('Are you sure you want to sign out of the admin console?')) return;
       if (client && typeof client.adminLogout === 'function') {
         client.adminLogout();
       }
