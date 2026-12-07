@@ -560,6 +560,62 @@
       color: var(--ink-primary);
       background: var(--bg-subtle);
     }
+
+    /* Sign-Out Confirmation Card Modal */
+    .signout-card-modal .modal-dialog {
+      max-width: 375px;
+    }
+
+    .signout-card-modal .modal-content {
+      border-radius: 12px;
+      box-shadow: 0 16px 36px rgba(28, 25, 23, 0.14), 0 2px 6px rgba(28, 25, 23, 0.05);
+      border: 1px solid var(--border-hairline);
+    }
+
+    .signout-icon-badge {
+      width: 42px;
+      height: 42px;
+      border-radius: 10px;
+      background: #FEF2F2;
+      border: 1px solid #FECACA;
+      color: #B91C1C;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1rem;
+      margin-bottom: 12px;
+    }
+
+    .btn-danger-solid {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      font-size: 0.76rem;
+      font-weight: 600;
+      border-radius: 6px;
+      padding: 6px 14px;
+      background-color: #B91C1C;
+      color: #FFFFFF;
+      border: 1px solid #991B1B;
+      box-shadow: 0 2px 4px rgba(185, 28, 28, 0.2);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: transform 140ms cubic-bezier(0.16, 1, 0.3, 1),
+                  box-shadow 140ms cubic-bezier(0.16, 1, 0.3, 1),
+                  background-color 140ms ease;
+    }
+
+    .btn-danger-solid:hover {
+      background-color: #991B1B;
+      border-color: #7F1D1D;
+      color: #FFFFFF;
+      transform: translateY(-1px);
+      box-shadow: 0 4px 8px rgba(185, 28, 28, 0.24);
+    }
+
+    .btn-danger-solid:active {
+      transform: translateY(0);
+    }
   </style>
 </head>
 <body>
@@ -1061,6 +1117,33 @@
             <button type="submit" class="btn-primary" id="saveEditProductBtn">Save Changes</button>
           </div>
         </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============================================== -->
+  <!-- MODAL: SIGN OUT CONFIRMATION CARD              -->
+  <!-- ============================================== -->
+  <div class="modal fade signout-card-modal" id="signOutConfirmModal" tabindex="-1" aria-labelledby="signOutConfirmTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content p-4">
+        <div class="text-center">
+          <span class="signout-icon-badge" aria-hidden="true">
+            <i class="fa-solid fa-right-from-bracket"></i>
+          </span>
+          <h6 class="fw-semibold mb-1" id="signOutConfirmTitle">Confirm Sign Out</h6>
+          <p class="small mb-4" style="color: var(--ink-secondary);">
+            Are you sure you want to sign out of the Barista Admin Console? You'll need to sign in again to manage orders and menu items.
+          </p>
+        </div>
+        <div class="d-flex justify-content-end gap-2">
+          <button type="button" class="btn-dirty flex-fill py-2" id="cancelSignOutBtn" data-bs-dismiss="modal">
+            Cancel
+          </button>
+          <button type="button" class="btn-danger-solid flex-fill py-2" id="confirmSignOutBtn">
+            <i class="fa-solid fa-right-from-bracket"></i> Sign Out
+          </button>
+        </div>
       </div>
     </div>
   </div>

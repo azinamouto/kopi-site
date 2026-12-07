@@ -20,9 +20,11 @@ document.addEventListener('DOMContentLoaded', async () => {
   const addProductModalEl = document.getElementById('addProductModal');
   const editProductModalEl = document.getElementById('editProductModal');
   const orderTicketModalEl = document.getElementById('orderTicketModal');
+  const signOutConfirmModalEl = document.getElementById('signOutConfirmModal');
   const addProductModal = addProductModalEl ? new bootstrap.Modal(addProductModalEl) : null;
   const editProductModal = editProductModalEl ? new bootstrap.Modal(editProductModalEl) : null;
   const orderTicketModal = orderTicketModalEl ? new bootstrap.Modal(orderTicketModalEl) : null;
+  const signOutConfirmModal = signOutConfirmModalEl ? new bootstrap.Modal(signOutConfirmModalEl) : null;
 
   // Toast
   const toastEl = document.getElementById('liveOrderToast');
@@ -47,6 +49,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   const adminLoginSubmitBtn = document.getElementById('adminLoginSubmitBtn');
   const toggleAdminPasswordBtn = document.getElementById('toggleAdminPasswordBtn');
   const adminLogoutBtn = document.getElementById('adminLogoutBtn');
+  const confirmSignOutBtn = document.getElementById('confirmSignOutBtn');
 
   // DOM Elements - Navigation & Status
   const navOrdersBadge = document.getElementById('navOrdersBadge');
@@ -1134,18 +1137,30 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
   }
 
+  function performAdminSignOut() {
+    if (signOutConfirmModal) signOutConfirmModal.hide();
+    if (client && typeof client.adminLogout === 'function') {
+      client.adminLogout();
+    }
+    resetAdminConsoleData();
+    hideLoginError();
+    setAuthView(false);
+    if (adminLoginPassword) adminLoginPassword.value = '';
+    if (adminLoginEmail) adminLoginEmail.focus();
+  }
+
   if (adminLogoutBtn) {
     adminLogoutBtn.addEventListener('click', () => {
-      if (!window.confirm('Are you sure you want to sign out of the admin console?')) return;
-      if (client && typeof client.adminLogout === 'function') {
-        client.adminLogout();
+      if (signOutConfirmModal) {
+        signOutConfirmModal.show();
+      } else {
+        performAdminSignOut();
       }
-      resetAdminConsoleData();
-      hideLoginError();
-      setAuthView(false);
-      if (adminLoginPassword) adminLoginPassword.value = '';
-      if (adminLoginEmail) adminLoginEmail.focus();
     });
+  }
+
+  if (confirmSignOutBtn) {
+    confirmSignOutBtn.addEventListener('click', performAdminSignOut);
   }
 
   if (isAuthenticated()) {
