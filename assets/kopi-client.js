@@ -338,6 +338,10 @@ class KkeopiClient {
     return Boolean(this.ownerSession) || ['staff', 'admin'].includes(this.session?.user?.app_metadata?.role);
   }
 
+  canArchiveOrders() {
+    return Boolean(this.ownerSession) || this.session?.user?.app_metadata?.role === 'admin';
+  }
+
   getAdminUser() {
     return this.ownerSession || (this.isAdminAuthenticated() ? this.currentUser : null);
   }
@@ -696,8 +700,16 @@ class KkeopiClient {
     return response.json();
   }
 
-  getOrders() {
-    return this.orderRequest('GET');
+  getOrders(view = 'recent') {
+    return view === 'recent' ? this.orderRequest('GET') : this.staffRequest(`orders?view=${encodeURIComponent(view)}`, 'GET');
+  }
+
+  archiveFinishedOrders(password) {
+    return this.staffRequest('orders', 'PATCH', { action: 'archive_finished', password });
+  }
+
+  restoreArchivedOrder(id, password) {
+    return this.staffRequest('orders', 'PATCH', { action: 'restore_archived', id: Number(id), password });
   }
 
   createOrder(orderData) {

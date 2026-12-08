@@ -267,6 +267,8 @@ Run the order UI and API regression checks without connecting to the hosted data
 ```bash
 node scripts/test-order-ui.mjs
 node scripts/test-private-orders.mjs
+node scripts/test-staff-session.mjs
+node scripts/test-order-archive.mjs
 ```
 
 ---
@@ -294,7 +296,7 @@ Vercel serves the static storefront and runs the Node handlers in `api/` separat
 1. Back up the existing Supabase database and rehearse [`migrations/001-private-orders.sql`](./migrations/001-private-orders.sql) against a staging copy. Verify the `public` tables and order ID sequences match the repo schema; review any custom order views, RPCs, publications, or policies for browser access. Never rerun [`supabase_schema.sql`](./supabase_schema.sql) on an existing shop: its seed upsert can overwrite menu edits. Use it only for a fresh project.
 2. In **Vercel > Project Settings > Environment Variables**, add all three variables from the same Supabase project: `SUPABASE_URL` (HTTPS project root), `SUPABASE_ANON_KEY` (public anon or publishable key), and `SUPABASE_SERVICE_ROLE_KEY` (mark Sensitive; use a secret or legacy service-role key). Keep Vercel system variables enabled, and use separate staging credentials for Preview. Only the URL and public key are copied to `config.js`.
 3. Rehearse [`migrations/002-receipt-passcodes.sql`](./migrations/002-receipt-passcodes.sql) after migration 001. Set a stable, random, server-only `RECEIPT_LOOKUP_SECRET` (at least 32 random bytes) before enabling passcodes. If omitted, the service-role key is used; changing the lookup secret breaks short-code recovery for existing orders, but not their private links. Set up [staff sign-in](#staff-sign-in) before releasing.
-4. Once authorized, apply outstanding migrations **in numeric order** before releasing checkout. They retain existing rows. Do not restore public order policies as a rollback. If using Supabase Realtime, include `public.products` only, not order tables; visible menus also poll every 15 seconds.
+4. Rehearse [`migrations/003-order-archive.sql`](./migrations/003-order-archive.sql) after 002. The new staff queue requires it even if archiving is disabled. Once authorized, apply outstanding migrations **in numeric order** before deploying. They retain existing rows. Do not restore public order policies as a rollback. If using Supabase Realtime, include `public.products` only, not order tables; visible menus also poll every 15 seconds.
 5. Verify pickup and delivery receipts, scan a QR, test a staff status change, and confirm public and customer order reads/writes are denied. Edit a test product as staff and check a separate customer session updates without reload.
 
 The repository's deployment script:
@@ -311,6 +313,12 @@ Open `/kkeopisecretportal` directly or, on a customer page, hold **Ctrl + A + S 
 
 - **Owner username (no Supabase Auth account required):** Set `ADMIN_USER` to your existing username and `ADMIN_PASSWORD` to a new unique password of 16–256 characters. For Vercel, add them in **Project Settings → Environment Variables** and mark the password **Sensitive**. Locally, put them in the git-ignored `.env` and restart `npm run dev`. Then enter the username and new password at `/kkeopisecretportal`. The order migration and server-only Supabase key are required for the login rate limit; no additional migration is needed. Do not reuse any password previously shared or stored in frontend configuration.
 - **Individual staff accounts:** Create confirmed email/password users in Supabase Auth and set `app_metadata.role` to `staff` or `admin` through the Auth Admin API. Staff use their email and password at `/kkeopisecretportal` and must sign in again after a role change. Neither `user_metadata` nor the public profile table grants staff access.
+
+### Order Archive
+
+In **Admin → Orders**, **Archive finished orders** moves every completed or cancelled order out of the shared queue, regardless of the current search or filter. It never hides pending, confirmed, preparing, or ready orders. Staff can open **Archived** to review tickets; admins can **Restore** an individual ticket without changing its final status. Both lists show the latest 250 in their respective view. Daily totals use the full Manila business day, and the recent-orders CSV and customer tracking still include archived receipts.
+
+Both archiving and restoring require a signed-in owner or verified `admin` and a fresh archive password on every request. A regular `staff` account cannot change the archive, even with the password. Set `ORDER_ARCHIVE_PASSWORD` separately from the login password in the server environment (a Sensitive variable on Vercel), then restart or redeploy. If it is missing, archive writes are disabled. Use a unique production secret, not one shared in chat. Never put it in `config.js` or other browser assets.
 
 ---
 

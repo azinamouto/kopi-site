@@ -8,6 +8,12 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   // Local state
   let allOrders = [];
+  let archivedOrders = [];
+  let dayTotals = { orders: 0, sales: 0 };
+  let orderReadVersion = 0;
+  let readingOrders = false;
+  let archiveAction = null;
+  let archiveBusy = false;
   let allProducts = [];
   let activeFilter = 'ALL';
   let activeViewMode = 'TABLE'; // 'TABLE' or 'KDS'
@@ -25,6 +31,12 @@ document.addEventListener('DOMContentLoaded', async () => {
   const editProductModal = editProductModalEl ? new bootstrap.Modal(editProductModalEl) : null;
   const orderTicketModal = orderTicketModalEl ? new bootstrap.Modal(orderTicketModalEl) : null;
   const signOutConfirmModal = signOutConfirmModalEl ? new bootstrap.Modal(signOutConfirmModalEl) : null;
+  const archiveModalEl = document.getElementById('archiveOrdersModal');
+  const archiveModal = new bootstrap.Modal(archiveModalEl);
+  const archiveOrdersBtn = document.getElementById('archiveOrdersBtn');
+  const archivePassword = document.getElementById('archiveOrdersPassword');
+  const archiveError = document.getElementById('archiveOrdersError');
+  const confirmArchiveBtn = document.getElementById('confirmArchiveBtn');
 
   // Toast
   const toastEl = document.getElementById('liveOrderToast');
@@ -75,6 +87,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
 
   function setAuthView(authenticated) {
+    archiveOrdersBtn.classList.toggle('d-none', !authenticated || !client.canArchiveOrders() || activeFilter === 'ARCHIVED');
     if (adminLoginScreen) adminLoginScreen.classList.toggle('d-none', authenticated);
     if (adminNavbar) adminNavbar.classList.toggle('d-none', !authenticated);
     if (adminWorkspace) adminWorkspace.classList.toggle('d-none', !authenticated);
@@ -82,6 +95,17 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   function resetAdminConsoleData() {
     allOrders = [];
+    archivedOrders = [];
+    dayTotals = { orders: 0, sales: 0 };
+    orderReadVersion++;
+    readingOrders = false;
+    activeFilter = 'ALL';
+    orderFilters.querySelectorAll('button').forEach(button => button.classList.toggle('active', button.dataset.filter === 'ALL'));
+    viewModeKdsBtn.disabled = false;
+    archiveAction = null;
+    archivePassword.value = '';
+    archiveModal.hide();
+    updateSummaryStats();
     allProducts = [];
     if (ordersTableBody) ordersTableBody.innerHTML = '';
     if (productsTableBody) productsTableBody.innerHTML = '';
@@ -228,13 +252,26 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   // --- CSV EXPORT ---
   if (exportOrdersCsvBtn) {
-    exportOrdersCsvBtn.addEventListener('click', () => {
-      if (allOrders.length === 0) {
+    exportOrdersCsvBtn.addEventListener('click', async () => {
+      let recentOrders;
+      exportOrdersCsvBtn.disabled = true;
+      try {
+        const result = await client.getOrders('recent');
+        if (!isAuthenticated()) return;
+        if (!result.success) throw new Error(result.error || 'Could not export orders.');
+        recentOrders = result.data;
+      } catch (error) {
+        notifyToast(error.message);
+        return;
+      } finally {
+        exportOrdersCsvBtn.disabled = false;
+      }
+      if (!recentOrders.length) {
         notifyToast('No orders available to export.');
         return;
       }
       const headers = ['Order ID', 'Created At', 'Customer Name', 'Email', 'Status', 'Total PHP', 'Items', 'Notes'];
-      const rows = allOrders.map((o) => {
+      const rows = recentOrders.map((o) => {
         const itemsText = (o.items || [])
           .map((it) => `${it.quantity}x ${it.product_name}`)
           .join('; ');
@@ -259,7 +296,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       link.click();
       document.body.removeChild(link);
       URL.revokeObjectURL(url);
-      notifyToast(`Exported ${allOrders.length} orders to CSV.`);
+      notifyToast(`Exported ${recentOrders.length} orders to CSV.`);
     });
   }
 
@@ -398,54 +435,22 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     client.on('poll:tick', async () => {
       if (!isAuthenticated() || document.hidden) return;
-      try {
-        const res = await client.getOrders();
-        if (!isAuthenticated()) return;
-        if (res && res.success && Array.isArray(res.data)) {
-          const existingIds = new Set(allOrders.map((o) => String(o.id)));
-          const newOrders = res.data.filter((o) => !existingIds.has(String(o.id)));
-          allOrders = res.data;
-          if (newOrders.length > 0 && existingIds.size > 0) {
-            const latest = newOrders[0];
-            if (soundEnabled && client.playChime) client.playChime('order');
-            notifyToast(
-              `New Order #${latest.id} · ${latest.customer_name || 'Guest'} (₱${Number(latest.total_amount || 0).toFixed(2)})`
-            );
-          }
-          updateSummaryStats();
-          renderOrders();
-        }
-      } catch {
-        // Ignore transient poll error
-      }
+      await fetchOrders(true);
     });
   }
 
   // --- STATS CALCULATION ---
   function updateSummaryStats() {
-    const today = new Date().toDateString();
-    const todayOrders = allOrders.filter((o) => {
-      try {
-        return new Date(o.created_at).toDateString() === today;
-      } catch {
-        return true;
-      }
-    });
-
     const pendingCount = allOrders.filter((o) => o.status === 'PENDING' || o.status === 'CONFIRMED').length;
     const preparingCount = allOrders.filter((o) => o.status === 'PREPARING').length;
     const readyCount = allOrders.filter((o) => o.status === 'READY').length;
     const completedCount = allOrders.filter((o) => o.status === 'COMPLETED').length;
     const cancelledCount = allOrders.filter((o) => o.status === 'CANCELLED').length;
 
-    const todaySales = todayOrders
-      .filter((o) => o.status !== 'CANCELLED')
-      .reduce((sum, o) => sum + (Number(o.total_amount) || 0), 0);
-
-    if (statTodayOrders) statTodayOrders.textContent = todayOrders.length;
+    if (statTodayOrders) statTodayOrders.textContent = dayTotals.orders;
     if (statPendingOrders) statPendingOrders.textContent = pendingCount;
     if (statPreparingOrders) statPreparingOrders.textContent = preparingCount;
-    if (statTodaySales) statTodaySales.textContent = `₱${todaySales.toFixed(2)}`;
+    if (statTodaySales) statTodaySales.textContent = `₱${Number(dayTotals.sales).toFixed(2)}`;
 
     const countAllEl = document.getElementById('filterCountAll');
     const countPendingEl = document.getElementById('filterCountPending');
@@ -465,31 +470,46 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
 
   // --- FETCH ORDERS ---
-  async function fetchOrders() {
-    ordersLoading.classList.remove('d-none');
-    ordersError.classList.add('d-none');
-    ordersEmpty.classList.add('d-none');
-    ordersFilterEmpty.classList.add('d-none');
-    ordersTableWrapper.classList.add('d-none');
-    if (ordersKdsWrapper) ordersKdsWrapper.classList.add('d-none');
+  async function fetchOrders(quiet = false) {
+    if (quiet && readingOrders) return;
+    const version = ++orderReadVersion;
+    readingOrders = true;
+    if (!quiet) {
+      ordersLoading.classList.remove('d-none');
+      ordersError.classList.add('d-none');
+      ordersEmpty.classList.add('d-none');
+      ordersFilterEmpty.classList.add('d-none');
+      ordersTableWrapper.classList.add('d-none');
+      if (ordersKdsWrapper) ordersKdsWrapper.classList.add('d-none');
+    }
 
     try {
-      const res = await client.getOrders();
-      ordersLoading.classList.add('d-none');
-
-      if (!res.success) {
-        throw new Error(res.error || res.message || 'Failed to retrieve orders');
+      const [queue, history] = await Promise.all([client.getOrders('queue'),
+        activeFilter === 'ARCHIVED' ? client.getOrders('archived') : null]);
+      if (version !== orderReadVersion || !isAuthenticated()) return;
+      if (!queue.success || !queue.today || (history && !history.success)) throw new Error(queue.error || history?.error || 'Failed to retrieve orders');
+      if (quiet && allOrders.length) {
+        const existing = new Set(allOrders.map(order => order.id));
+        const latest = queue.data.find(order => !existing.has(order.id) && ['PENDING', 'CONFIRMED'].includes(order.status));
+        if (latest && latest.id > allOrders[0].id) {
+          if (soundEnabled && client.playChime) client.playChime('order');
+          notifyToast(`New Order #${latest.id} · ${latest.customer_name || 'Guest'} (₱${Number(latest.total_amount || 0).toFixed(2)})`);
+        }
       }
-
-      allOrders = Array.isArray(res.data) ? res.data : [];
+      allOrders = queue.data;
+      archivedOrders = history?.data || [];
+      dayTotals = queue.today;
       updateSummaryStats();
       renderOrders();
     } catch (err) {
+      if (version !== orderReadVersion || !isAuthenticated() || quiet) return;
       ordersLoading.classList.add('d-none');
       ordersError.classList.remove('d-none');
       if (ordersErrorDetail) {
         ordersErrorDetail.textContent = err.message || 'Connection error.';
       }
+    } finally {
+      if (version === orderReadVersion) readingOrders = false;
     }
   }
 
@@ -589,7 +609,9 @@ document.addEventListener('DOMContentLoaded', async () => {
     ordersLoading.classList.add('d-none');
     ordersError.classList.add('d-none');
 
-    if (allOrders.length === 0) {
+    const history = activeFilter === 'ARCHIVED';
+    archiveOrdersBtn.classList.toggle('d-none', history || !client.canArchiveOrders());
+    if (!history && allOrders.length === 0) {
       ordersEmpty.classList.remove('d-none');
       ordersFilterEmpty.classList.add('d-none');
       ordersTableWrapper.classList.add('d-none');
@@ -598,8 +620,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
     ordersEmpty.classList.add('d-none');
 
-    let filtered = allOrders;
-    if (activeFilter !== 'ALL') {
+    let filtered = history ? archivedOrders : allOrders;
+    if (!history && activeFilter !== 'ALL') {
       if (activeFilter === 'PENDING') {
         filtered = filtered.filter((o) => o.status === 'PENDING' || o.status === 'CONFIRMED');
       } else {
@@ -618,7 +640,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
 
     // If KDS Board mode is active
-    if (activeViewMode === 'KDS') {
+    if (!history && activeViewMode === 'KDS') {
       ordersFilterEmpty.classList.add('d-none');
       ordersTableWrapper.classList.add('d-none');
       if (ordersKdsWrapper) {
@@ -716,6 +738,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                 </button>
                 ${actionButtons}
                 ${cancelButton}
+                ${history && client.canArchiveOrders() ? `<button type="button" class="btn-dirty py-1 px-2 restore-order-btn" data-id="${escapeHtml(order.id)}">Restore</button>` : ''}
               </div>
             </td>
           </tr>
@@ -731,11 +754,65 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     ordersTableBody.querySelectorAll('.open-ticket-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
-        const ord = allOrders.find((o) => String(o.id) === String(btn.dataset.id));
+        const ord = filtered.find((o) => String(o.id) === String(btn.dataset.id));
         if (ord) openTicketModal(ord);
       });
     });
+    ordersTableBody.querySelectorAll('.restore-order-btn').forEach(button => {
+      button.addEventListener('click', () => openArchiveDialog(button, Number(button.dataset.id)));
+    });
   }
+
+  function openArchiveDialog(trigger, id = null) {
+    if (!client.canArchiveOrders() || archiveAction || archiveBusy) return;
+    archiveAction = { id, trigger };
+    archivePassword.value = '';
+    archiveError.textContent = '';
+    document.getElementById('archiveOrdersTitle').textContent = id === null ? 'Archive finished orders?' : `Restore order #${id}?`;
+    document.getElementById('archiveOrdersHint').textContent = id === null
+      ? 'Move all completed and cancelled orders to Archived, including those outside this filter. Active orders stay in the queue. No receipts or sales records are deleted.'
+      : 'Move this order back to the queue. Its status and customer receipt will not change.';
+    confirmArchiveBtn.textContent = id === null ? 'Archive orders' : 'Restore order';
+    archiveModal.show(trigger);
+  }
+
+  archiveOrdersBtn.addEventListener('click', () => openArchiveDialog(archiveOrdersBtn));
+  archiveModalEl.addEventListener('shown.bs.modal', () => archivePassword.focus());
+  archiveModalEl.addEventListener('hidden.bs.modal', () => {
+    const trigger = archiveAction?.trigger;
+    archiveAction = null;
+    archivePassword.value = '';
+    archiveError.textContent = '';
+    if (isAuthenticated()) (trigger?.isConnected ? trigger : orderFilters.querySelector('.active'))?.focus();
+  });
+  document.getElementById('archiveOrdersForm').addEventListener('submit', async event => {
+    event.preventDefault();
+    const action = archiveAction;
+    if (!action || archiveBusy || !client.canArchiveOrders() || !archivePassword.value) return;
+    archiveBusy = true;
+    confirmArchiveBtn.disabled = true;
+    archiveError.textContent = '';
+    try {
+      const request = action.id === null ? client.archiveFinishedOrders(archivePassword.value) : client.restoreArchivedOrder(action.id, archivePassword.value);
+      archivePassword.value = '';
+      const result = await request;
+      if (!client.canArchiveOrders()) return;
+      if (!result.success) throw new Error(result.error || 'Could not change the order archive.');
+      if (archiveAction === action) archiveModal.hide();
+      const count = result.data.count;
+      notifyToast(action.id !== null ? `Order #${action.id} restored.` : count ? `Archived ${count} finished order${count === 1 ? '' : 's'}.` : 'No finished orders to archive.');
+      await fetchOrders();
+    } catch (error) {
+      if (archiveAction === action && client.canArchiveOrders()) {
+        archiveError.textContent = error.message;
+        archivePassword.focus();
+      }
+    } finally {
+      archivePassword.value = '';
+      confirmArchiveBtn.disabled = false;
+      archiveBusy = false;
+    }
+  });
 
   async function updateStatus(orderId, newStatus, triggerEl) {
     if (newStatus === 'CANCELLED' && !window.confirm('Cancel this order?')) return;
@@ -751,6 +828,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         notifyToast(`Order #${orderId} → ${orderStatusLabel(res.data)}`);
         updateSummaryStats();
         renderOrders();
+        if (newStatus === 'CANCELLED') await fetchOrders();
       } else {
         notifyToast('Failed to update status: ' + (res.error || 'Unknown error'));
         if (triggerEl) triggerEl.disabled = false;
@@ -768,7 +846,13 @@ document.addEventListener('DOMContentLoaded', async () => {
       if (!btn) return;
       orderFilters.querySelectorAll('button').forEach((b) => b.classList.remove('active'));
       btn.classList.add('active');
+      const wasHistory = activeFilter === 'ARCHIVED';
       activeFilter = btn.dataset.filter || 'ALL';
+      const history = activeFilter === 'ARCHIVED';
+      viewModeKdsBtn.disabled = history;
+      archiveOrdersBtn.classList.toggle('d-none', history || !client.canArchiveOrders());
+      if (history && activeViewMode === 'KDS') viewModeTableBtn.click();
+      if (wasHistory !== history) return fetchOrders();
       renderOrders();
     });
   }
@@ -780,8 +864,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
   }
 
-  if (refreshOrdersBtn) refreshOrdersBtn.addEventListener('click', fetchOrders);
-  if (retryOrdersBtn) retryOrdersBtn.addEventListener('click', fetchOrders);
+  if (refreshOrdersBtn) refreshOrdersBtn.addEventListener('click', () => fetchOrders());
+  if (retryOrdersBtn) retryOrdersBtn.addEventListener('click', () => fetchOrders());
 
   // --- FETCH PRODUCTS ---
   async function fetchProducts() {
