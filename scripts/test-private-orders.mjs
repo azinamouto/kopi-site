@@ -27,10 +27,17 @@ globalThis.fetch = async (input, options) => {
       return Response.json(throttle);
     case '/rest/v1/products':
       return Response.json([{ id: 'iced-latte', name: 'Iced Latte', category: 'Coffee', price: 120, is_available: true }]);
-    case '/rest/v1/rpc/save_checkout_order': {
+    case '/rest/v1/rpc/save_passcode_order': {
+      assert.match(payload.p_device_hash, /^[a-f0-9]{64}$/);
+      assert.doesNotMatch(JSON.stringify(payload), /MINJI/i);
+      if (rows.some(order => order.device_passcode_hash === payload.p_device_hash ||
+          payload.p_contact_hash && order.contact_passcode_hash === payload.p_contact_hash)) {
+        return Response.json({ code: '23505' }, { status: 409 });
+      }
       const items = payload.p_items.map(item => ({ ...item, subtotal: Number(item.price) * item.quantity }));
       const total = items.reduce((sum, item) => sum + item.subtotal, 0);
-      rows.push({ ...payload.p_order, items, id: rows.length + 1, status: 'PENDING', created_at: time, total_amount: total });
+      rows.push({ ...payload.p_order, device_passcode_hash: payload.p_device_hash, contact_passcode_hash: payload.p_contact_hash,
+        items, id: rows.length + 1, status: 'PENDING', created_at: time, total_amount: total });
       return Response.json({ fulfillment: payload.p_order.fulfillment, payment_method: 'Cash', items, total_amount: total });
     }
     case '/rest/v1/orders': {
@@ -40,19 +47,22 @@ globalThis.fetch = async (input, options) => {
         rows[0].status = payload.status;
         return Response.json([rows[0]]);
       }
-      if (url.searchParams.has('tracking_code_hash')) {
-        assert.equal(url.searchParams.get('select'), 'status,fulfillment,created_at');
+      const lookup = ['tracking_code_hash', 'device_passcode_hash', 'contact_passcode_hash'].find(key => url.searchParams.has(key));
+      if (lookup) {
+        const select = lookup === 'tracking_code_hash' ? 'status,fulfillment,created_at' : 'status,fulfillment,created_at,device_passcode_hash';
+        assert.equal(url.searchParams.get('select'), select);
         assert.equal(url.searchParams.get('limit'), '1');
-        return Response.json(rows.filter(order => url.searchParams.get('tracking_code_hash') === 'eq.' + order.tracking_code_hash));
+        assert.match(url.searchParams.get(lookup), /^eq\.[a-f0-9]{64}$/);
+        return Response.json(rows.filter(order => url.searchParams.get(lookup) === 'eq.' + order[lookup]));
       }
-      assert.doesNotMatch(url.searchParams.get('select'), /tracking_code_hash/);
-      return Response.json(rows.map(({ tracking_code_hash, ...order }) => order));
+      assert.doesNotMatch(url.searchParams.get('select'), /_hash/);
+      return Response.json(rows.map(({ tracking_code_hash, device_passcode_hash, contact_passcode_hash, ...order }) => order));
     }
     default: throw new Error('Unexpected upstream request');
   }
 };
 
-async function send(handler, method, body, authorization) {
+async function send(handler, method, body, authorization, cookie) {
   const response = { headers: {} };
   const res = {
     setHeader(name, value) { response.headers[name] = value; },
@@ -60,7 +70,7 @@ async function send(handler, method, body, authorization) {
     json(payload) { response.json = payload; },
   };
   await handler({ method, body, headers: {
-    'content-type': 'application/json', authorization, 'x-vercel-forwarded-for': '192.0.2.2',
+    'content-type': 'application/json', authorization, cookie, 'x-vercel-forwarded-for': '192.0.2.2',
   } }, res);
   assert.match(response.headers['Cache-Control'], /no-store/);
   return response;
@@ -68,14 +78,20 @@ async function send(handler, method, body, authorization) {
 
 const address = { full_name: 'Test Person', mobile: '+63 (917) 000-0000', street: 'Test Street', barangay: 'Test Barangay', city: 'Test City' };
 const cart = { fulfillment: 'delivery', delivery_address: address, customer_name: 'Pickup Name',
-  user_id: 'unverified-id', payment_method: 'Cash',
+  passcode: 'MinJi', user_id: 'unverified-id', payment_method: 'Cash',
   items: [{ product_id: 'iced-latte', quantity: 2, size: 'Large', milk: 'Oat Milk', addons: ['Extra Espresso Shot'], price: 1 }] };
 
 assert.equal((await send(orders, 'POST', { ...cart, delivery_address: { ...address, mobile: '123' } })).status, 422);
 assert.equal((await send(orders, 'POST', { ...cart, delivery_address: { ...address, barangay: ' ' } })).status, 422);
 const delivery = await send(orders, 'POST', cart);
 assert.equal(delivery.status, 201);
-const code = delivery.json.data.code;
+assert.equal(delivery.json.data.code, 'MinJi');
+const code = delivery.json.data.tracking_token;
+const cookie = delivery.headers['Set-Cookie'].split(';')[0];
+assert.match(delivery.headers['Set-Cookie'], /HttpOnly; SameSite=Strict; Secure/);
+for (const passcode of [undefined, '', '         ', '123456789', '<bad>', 42]) {
+  assert.equal((await send(orders, 'POST', { ...cart, passcode })).status, 422);
+}
 assert.match(code, /^[\w-]{32}$/);
 assert.equal(delivery.json.data.total_amount, 390);
 assert.equal(rows[0].customer_name, address.full_name);
@@ -86,7 +102,8 @@ assert.doesNotMatch(JSON.stringify(delivery.json), /Test Street|\+639170000000|t
 
 const pickup = await send(orders, 'POST', { ...cart, fulfillment: 'pickup' }, 'Bearer customer-session');
 assert.equal(pickup.status, 201);
-assert.notEqual(pickup.json.data.code, code);
+assert.equal(pickup.json.data.code, delivery.json.data.code, 'Unrelated customers can choose the same name');
+assert.notEqual(pickup.json.data.tracking_token, code);
 assert.equal(rows[1].delivery_address, null);
 assert.equal(rows[1].user_id, 'customer-id');
 
@@ -105,11 +122,44 @@ assert.equal((await send(track, 'POST', { code: '1' })).status, 404);
 const wrongCode = (code[0] === 'X' ? 'Y' : 'X') + code.slice(1);
 assert.equal((await send(track, 'POST', { code: wrongCode })).status, 404);
 assert.deepEqual((await send(track, 'POST', { code })).json.data, { status: 'READY', fulfillment: 'delivery', created_at: time });
-assert.deepEqual((await send(track, 'POST', { code: pickup.json.data.code })).json.data, { status: 'PENDING', fulfillment: 'pickup', created_at: time });
+assert.deepEqual((await send(track, 'POST', { code: pickup.json.data.tracking_token })).json.data, { status: 'PENDING', fulfillment: 'pickup', created_at: time });
+const recover = (passcode, contact, browserCookie) => send(track, 'POST', { code: passcode, contact }, undefined, browserCookie);
+assert.equal((await recover('minji')).status, 404);
+assert.equal((await recover('wrong', null, cookie)).status, 404);
+assert.equal((await recover('minji', '09170000001')).status, 404);
+assert.equal((await recover('minji', null, pickup.headers['Set-Cookie'].split(';')[0])).json.tracking_token, pickup.json.data.tracking_token);
+for (const result of [await recover('minji', null, cookie), await recover('MINJI', '0917 000 0000')]) {
+  assert.equal(result.status, 200);
+  assert.equal(result.json.tracking_token, code);
+  assert.deepEqual(result.json.data, { status: 'READY', fulfillment: 'delivery', created_at: time });
+  assert.doesNotMatch(JSON.stringify(result.json), /_hash|Test Street|9170000000/);
+}
+for (const [candidate, browserCookie] of [[{ ...cart, fulfillment: 'pickup' }, cookie], [cart, undefined]]) {
+  const duplicate = await send(orders, 'POST', { ...candidate, passcode: 'MINJI' }, undefined, browserCookie);
+  assert.equal(duplicate.status, 409);
+  assert.equal(duplicate.json.code, 'PASSCODE_TAKEN');
+}
+assert.equal(rows.length, 2, 'Duplicate passcodes do not create orders');
+const guest = await send(orders, 'POST', { ...cart, fulfillment: 'pickup', passcode: 'Été 2026', customer_email: 'Guest@Example.org' }, undefined, cookie);
+assert.equal(guest.status, 201);
+assert.equal(guest.json.data.code, 'Été 2026');
+assert.equal((await recover('ÉTÉ 2026', 'guest@example.ORG')).json.tracking_token, guest.json.data.tracking_token);
+assert.equal((await recover('minji', 'guest@example.org')).status, 404);
+const noContact = await send(orders, 'POST', { ...cart, fulfillment: 'pickup', passcode: '7' });
+assert.equal(noContact.status, 201);
+assert.equal((await recover('7', null, noContact.headers['Set-Cookie'].split(';')[0])).json.tracking_token, noContact.json.data.tracking_token);
+assert.equal((await recover('7')).status, 404);
+const legacyCode = 'L'.repeat(32);
+rows.push({ tracking_code_hash: createHash('sha256').update(legacyCode).digest('hex'), status: 'COMPLETED', fulfillment: 'pickup', created_at: time });
+assert.equal((await recover(legacyCode)).json.data.status, 'COMPLETED');
 throttle = 20;
 const callsBeforeLimit = requests.length;
 const blocked = await send(track, 'POST', { code });
 assert.equal(blocked.status, 429);
 assert.equal(blocked.headers['Retry-After'], '20');
 assert.equal(requests.length, callsBeforeLimit + 1, 'Throttled requests do not query orders');
-console.log('Passed: server codes, delivery-only addresses, pricing, staff-only reads/writes, single-order tracking, and rate limiting.');
+const pollBucket = requests.at(-1).payload;
+assert.equal((await recover('minji', null, cookie)).status, 429);
+assert.notEqual(requests.at(-1).payload.p_bucket, pollBucket.p_bucket);
+assert.ok(requests.at(-1).payload.p_limit < pollBucket.p_limit);
+console.log('Passed: scoped passcodes, guest checkout, contact recovery, duplicate handling, legacy links, pricing, staff permissions and separate lookup limits.');
