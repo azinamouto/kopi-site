@@ -450,6 +450,18 @@ body.ordering-page {
   display: none;
 }
 
+.ordering-page #menuError:not([hidden]) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 12px;
+  text-align: left;
+}
+
+.ordering-page #menuError p { margin: 0; font-size: 14px; }
+.ordering-page #retryMenu { flex: none; padding: 6px 12px; }
+
 .ordering-page .menu-empty > i {
   font-size: 26px;
   color: var(--kopi-terracotta);

@@ -8,6 +8,7 @@ class Element {
   style = { setProperty(name, value) { this[name] = String(value); } };
   dataset = {};
   children = [];
+  parts = new Map();
   handlers = {};
   attributes = {};
   classList = { add() {}, remove() {}, toggle() {}, contains() { return false; } };
@@ -17,6 +18,11 @@ class Element {
   setCustomValidity(message) { this.validationMessage = message; }
   reportValidity() { return !this.validationMessage; }
   focus() { this.focused = true; }
+  querySelector(selector) {
+    if (!this.parts.has(selector)) this.parts.set(selector, new Element());
+    return this.parts.get(selector);
+  }
+  querySelectorAll(selector) { return selector === '.cart-actions button' ? [this.querySelector('.add-btn'), this.querySelector('.customize-trigger-btn')] : []; }
   append(...children) { children.forEach(child => this.appendChild(child)); }
   appendChild(child) { child.parent = this; this.children.push(child); }
   replaceChildren() { this.children = []; }
@@ -118,6 +124,7 @@ assert.equal(emailError.hidden, false);
 // Direct purchase uses a separate checkout snapshot and leaves the saved bag intact.
 vm.runInContext(`
   cartItems = [{ productId: 'bag-item', qty: 2, unitPrice: 90 }];
+  menuState = 'ready';
   menuProducts = new Map([['direct-item', { price: 150, category: 'signature', is_available: true }]]);
   activeCustomizerState = { ...activeCustomizerState, mode: 'buy', productId: 'direct-item',
     title: 'Direct Latte', basePrice: 150, category: 'signature', size: 'Regular', sizeExtra: 0,
@@ -259,4 +266,47 @@ for (const mode of ['unsupported', 'denied', 'granted', 'constructor-fails']) {
   await submit();
   assert.ok([...trackerHarness.timers.values()].some(timer => timer.delay === 17000));
 }
+const menu = harness();
+const grid = new Element();
+const apiProduct = { id: 'house', name: 'House Latte', price: 120, category: 'Coffee', is_available: true };
+let menuResponse = () => new Response('<!doctype html>');
+let menuReads = 0;
+Object.assign(menu.context, menu.context.window, {
+  AbortSignal, location: new URL('https://fixture.invalid/products.html'), KKEOPI_CONFIG: { disableLocalWebSocket: true },
+  fetch: async url => {
+    assert.equal(String(url), 'https://fixture.invalid/api/products');
+    menuReads++;
+    return menuResponse();
+  },
+});
+menu.context.window = menu.context;
+menu.document.querySelector = selector => selector === '.products-grid' ? grid : null;
+menu.document.querySelectorAll = selector => selector === '.products-grid .cart-card' ? grid.children : [];
+menu.get('menuCardTemplate').content = { firstElementChild: { cloneNode: () => new Element() } };
+for (const source of ['assets/menu-catalog.js', 'assets/kopi-client.js', 'products.js']) {
+  vm.runInContext(await readFile(new URL('../' + source, import.meta.url), 'utf8'), menu.context);
+}
+vm.runInContext('initLiveMenuSync(initCategoryFilters())', menu.context);
+const refresh = () => vm.runInContext('refreshMenu()', menu.context);
+assert.equal(await refresh(), null);
+assert.ok(menuReads > 0, 'Without browser Supabase the real client still tries the public API');
+assert.equal(grid.children.length, 11);
+assert.ok(grid.children.every(card => card.querySelector('.add-btn').disabled));
+menu.get('menuSearch').value = 'matcha';
+menu.get('menuSearch').handlers.input();
+assert.equal(grid.children.filter(card => card.style.display !== 'none').length, 1);
+const liveMenu = data => () => Response.json({ success: true, source: 'live', data });
+menuResponse = liveMenu([apiProduct, { ...apiProduct, id: 'sold', is_available: false }]);
+assert.equal((await refresh()).size, 2);
+assert.equal(grid.children[0].querySelector('.add-btn').disabled, false);
+assert.equal(grid.children[1].querySelector('.add-btn').disabled, true);
+menuResponse = () => Response.json({ success: true, source: 'preview', data: [{ ...apiProduct, id: 'local' }] });
+assert.equal(await refresh(), null);
+assert.deepEqual(grid.children.map(card => card.dataset.productId), ['house', 'sold']);
+assert.ok(grid.children.every(card => card.querySelector('.add-btn').disabled));
+menuResponse = liveMenu([]);
+assert.equal((await refresh()).size, 0);
+menuResponse = () => { throw new Error('offline'); };
+assert.equal(await refresh(), null);
+assert.equal(grid.children.length, 0, 'A confirmed empty menu is not repopulated with sample items');
 console.log('Passed: direct and bag checkout isolation, checkout validation, receipt code/copy/print, private tracker updates, race handling, and retry scheduling.');

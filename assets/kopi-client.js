@@ -520,31 +520,35 @@ class KkeopiClient {
   // =========================================================================
 
   // 1. PRODUCTS
-  async getProducts(category = '', { requireSupabase = false } = {}) {
-    const sb = await this.ensureSupabase();
+  async getProducts(category = '') {
+    if (window.location.protocol !== 'file:') {
+      try {
+        const url = new URL('/api/products', this.baseUrl);
+        if (category) url.searchParams.set('category', category);
+        const response = await fetch(url, { cache: 'no-store', credentials: 'omit', signal: AbortSignal.timeout(6500) });
+        if (response.ok) {
+          const result = await response.json();
+          if (result?.success && Array.isArray(result.data)) return result;
+        }
+      } catch {}
+    }
+    const sb = this.supabase;
     if (sb) {
       try {
         let query = sb.from('products').select('*').order('created_at', { ascending: false });
         if (category && category !== 'all') {
           query = query.eq('category', category);
         }
-        const { data, error } = await query;
+        const { data, error } = await query.abortSignal(AbortSignal.timeout(4500));
         if (!error && Array.isArray(data)) {
-          return { success: true, data };
+          return { success: true, source: 'browse', data };
         }
-        if (requireSupabase) return { success: false, error: error?.message || 'Menu unavailable' };
       } catch (e) {
         console.warn('[Supabase] getProducts error:', e);
       }
     }
 
-    if (requireSupabase) return { success: false, error: 'Supabase menu unavailable' };
-    // Fallback to backend API if available
-    const url = category
-      ? `${this.baseUrl}/api/products?category=${encodeURIComponent(category)}`
-      : `${this.baseUrl}/api/products`;
-    const res = await fetch(url, { headers: this.getAuthHeaders() });
-    return res.json();
+    return { success: false, error: 'Menu unavailable' };
   }
 
   async getProduct(id) {

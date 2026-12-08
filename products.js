@@ -36,6 +36,10 @@ let menuProducts = null;
 let menuState = 'loading';
 let refreshMenu;
 
+function canOrderProduct(product) {
+    return menuState === 'ready' && product?.is_available === true;
+}
+
 // Temporary active customizer session state
 let activeCustomizerState = {
     mode: "add", // "add" or "edit"
@@ -215,12 +219,12 @@ function initCategoryFilters() {
         const status = document.getElementById('menuResults');
         const emptyCatalog = menuProducts?.size === 0;
         if (status) status.textContent = menuState === 'loading' ? 'Loading menu…'
-            : menuState === 'error' ? (menuProducts ? 'Showing the last loaded menu.' : 'Could not load the menu.')
+            : menuState === 'error' ? 'Could not load the menu.'
             : emptyCatalog ? 'No menu items are listed yet.'
-            : `${count} ${count === 1 ? 'item' : 'items'}${rawQuery ? ` matching “${rawQuery}”` : ' available'}`;
+            : `${menuState === 'preview' ? 'Menu preview · ' : ''}${count} ${count === 1 ? 'item' : 'items'}${rawQuery ? ` matching “${rawQuery}”` : ''}`;
         const empty = document.getElementById('menuEmpty');
         if (empty) {
-            empty.hidden = menuState !== 'ready' || emptyCatalog || count !== 0;
+            empty.hidden = !menuProducts || emptyCatalog || count !== 0;
             if (!empty.hidden && emptyTitle && emptyDesc) {
                 emptyTitle.textContent = rawQuery
                     ? `No items matched “${rawQuery}”`
@@ -394,7 +398,7 @@ function initCustomizerModalSystem() {
         const previewTarget = event.target.closest(".cart-img-wrap, .name-row h2");
         if (previewTarget) {
             const card = previewTarget.closest(".cart-card");
-            if (card && !card.classList.contains("is-sold-out")) {
+            if (card && canOrderProduct(menuProducts?.get(card.dataset.productId))) {
                 openCustomizerForCard(card);
             }
         }
@@ -586,7 +590,7 @@ function showCustomizerModal() {
 
 function saveCustomizerState() {
     const product = menuProducts?.get(activeCustomizerState.productId);
-    if (product?.is_available !== true) {
+    if (!canOrderProduct(product)) {
         showToast("This item is no longer available.");
         return false;
     }
@@ -797,7 +801,7 @@ function initCheckoutAndCartSystem() {
     document.getElementById('favoritesCloseBtn')?.addEventListener('click', closeFavorites);
     favoritesBackdrop?.addEventListener('click', closeFavorites);
     document.getElementById('bagCheckoutBtn')?.addEventListener('click', () => {
-        if (!cartItems.length) return;
+        if (!cartItems.length || menuState !== 'ready') return;
         checkoutSource = 'bag';
         checkoutItems = cartItems.map(item => ({...item}));
         closeBag();
@@ -1187,7 +1191,7 @@ function extractQuickCardData(card) {
 }
 
 function addItemToCart(newItem) {
-    if (menuProducts?.get(newItem.productId)?.is_available !== true) return false;
+    if (!canOrderProduct(menuProducts?.get(newItem.productId))) return false;
     const existing = cartItems.find(i => i.id === newItem.id);
     if (existing) {
         Object.assign(existing, newItem, { qty: existing.qty + newItem.qty });
@@ -1279,7 +1283,7 @@ function renderCartModal() {
     if (modalItemCount) modalItemCount.textContent = totalCount;
     const bagSubtotal = document.getElementById('bagSubtotal');
     if (bagSubtotal) bagSubtotal.textContent = `₱${totalAmount.toLocaleString('en-PH')}`;
-    document.getElementById('bagCheckoutBtn').disabled = cartItems.length === 0;
+    document.getElementById('bagCheckoutBtn').disabled = cartItems.length === 0 || menuState !== 'ready';
     document.getElementById('bagCheckoutBtn').textContent = `Proceed to Checkout · ₱${totalAmount.toLocaleString('en-PH')}`;
 
     if (!itemsListEl) return;
@@ -1439,7 +1443,7 @@ function renderBagFavorites() {
         <div class="favorite-item-row">
             <img src="${escapeHtml(menuImageUrl(product.image))}" alt="" loading="lazy">
             <div><strong>${escapeHtml(product.name)}</strong><span>₱${Number(product.price)}</span></div>
-            <button type="button" class="favorite-add-btn" data-id="${escapeHtml(id)}" ${product.is_available === true ? '' : 'disabled'}>${product.is_available === true ? 'Add to bag' : 'Sold out'}</button>
+            <button type="button" class="favorite-add-btn" data-id="${escapeHtml(id)}" ${canOrderProduct(product) ? '' : 'disabled'}>${menuState !== 'ready' ? 'Preview only' : product.is_available ? 'Add to bag' : 'Sold out'}</button>
             <button type="button" class="favorite-remove-btn" data-id="${escapeHtml(id)}" aria-label="Remove ${escapeHtml(product.name)} from favorites"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
         </div>`).join('') : '<p class="favorite-empty">Tap a heart on the menu to save a favorite here.</p>';
     list.querySelectorAll('.favorite-add-btn').forEach(button => button.addEventListener('click', () => {
@@ -1597,20 +1601,22 @@ function updateMenuCard(card, id, product) {
     if (img.src !== url) img.src = url;
     img.alt = card.dataset.title;
     card.querySelector('.price-tag').textContent = `₱${Number(product.price)}`;
-    const available = product.is_available === true;
-    card.classList.toggle('is-sold-out', !available);
+    const available = canOrderProduct(product);
+    const soldOut = product.is_available === false;
+    card.classList.toggle('is-sold-out', soldOut);
     const add = card.querySelector('.add-btn');
     const label = '<i class="fa-solid fa-plus" aria-hidden="true"></i> <span>Add</span>';
     add.dataset.restingLabel = label;
     if (add.disabled !== !available || !add.classList.contains('just-added')) {
         add.classList.remove('just-added');
         clearTimeout(add.addedTimer);
-        add.innerHTML = available ? label : '<i class="fa-solid fa-ban" aria-hidden="true"></i> <span>Sold Out</span>';
+        if (available) add.innerHTML = label;
+        else add.textContent = soldOut ? 'Sold Out' : 'Preview only';
     }
-    card.style.opacity = available ? '' : '0.68';
+    card.style.opacity = soldOut ? '0.68' : '';
     const badge = card.querySelector('.tag-badge');
-    badge.hidden = available;
-    badge.textContent = available ? '' : 'Sold Out';
+    badge.hidden = !soldOut;
+    badge.textContent = soldOut ? 'Sold Out' : '';
     card.querySelectorAll('.cart-actions button').forEach(button => {
         button.disabled = !available;
     });
@@ -1623,6 +1629,7 @@ function initLiveMenuSync(applyMenuFilters) {
     if (!grid || !template) return;
     const errorMessage = document.getElementById('menuError');
     const cards = new Map();
+    let seenLiveCatalog = false;
     let pending = false;
     let inFlight;
 
@@ -1632,10 +1639,16 @@ function initLiveMenuSync(applyMenuFilters) {
         inFlight = (async () => {
             do {
                 pending = false;
-                try {
-                    const result = await client?.getProducts('', { requireSupabase: true });
-                    if (!result?.success || !Array.isArray(result.data)) throw new Error('Menu unavailable');
-                    menuProducts = new Map(result.data.map(product => [String(product.id), product]));
+                let result;
+                try { result = await client?.getProducts(); } catch {}
+                const received = result?.success && Array.isArray(result.data);
+                const current = received && ['live', 'browse'].includes(result.source);
+                const rows = received && (current || !seenLiveCatalog) ? result.data : null;
+                if (current) seenLiveCatalog = true;
+                const catalog = rows ?? (menuProducts ? null : window.KKEOPI_MENU_CATALOG);
+                if (catalog) menuProducts = new Map(catalog.map(product => [String(product.id), product]));
+                menuState = current && result.source === 'live' ? 'ready' : menuProducts ? 'preview' : 'error';
+                if (menuProducts) {
                     for (const [id, card] of cards) {
                         if (!menuProducts.has(id)) {
                             card.remove();
@@ -1655,13 +1668,11 @@ function initLiveMenuSync(applyMenuFilters) {
                             grid.append(card);
                         }
                     }
-                    menuState = 'ready';
                     renderBagFavorites();
-                } catch {
-                    menuState = 'error';
                 }
+                document.getElementById('bagCheckoutBtn').disabled = !cartItems.length || menuState !== 'ready';
                 grid.setAttribute('aria-busy', 'false');
-                errorMessage.hidden = menuState !== 'error';
+                errorMessage.hidden = menuState === 'ready';
                 applyMenuFilters();
             } while (pending);
             return menuState === 'ready' ? menuProducts : null;
