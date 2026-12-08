@@ -14,6 +14,7 @@
     <script src="config.js"></script>
     <script src="assets/kopi-client.js"></script>
     <script src="assets/menu-catalog.js" defer></script>
+    <script src="assets/vendor/qrcode-generator.min.js" defer></script>
     <script src="products.js" defer></script>
     <link rel="stylesheet" href="assets/customer.css">
     <link rel="stylesheet" href="assets/storefront-refresh.css">
@@ -481,6 +482,12 @@
   <small id="emailError" role="status" aria-live="polite" hidden style="color: #b42318;"></small>
 </div>
                         <div class="input-field full-width">
+                            <label for="receiptPasscode">Choose your receipt passcode *</label>
+                            <input type="text" id="receiptPasscode" placeholder="e.g. MinJi7" maxlength="8" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="passcodeHint passcodeError" required>
+                            <small id="passcodeHint">Choose 1–8 characters, like a nickname, not a password. Letters, numbers, spaces, hyphens and underscores are OK. Use it here to track; add a mobile number or email to track on another browser without your receipt link.</small>
+                            <span class="field-error" id="passcodeError" role="alert" hidden></span>
+                        </div>
+                        <div class="input-field full-width">
                             <label for="baristaNote">Barista Note / Request (Optional)</label>
                             <input type="text" id="baristaNote" maxlength="300" placeholder="e.g. Less ice on drink 1, warm pastry first">
                         </div>
@@ -613,7 +620,7 @@
                     <div class="live-brew-badge">
                         <span class="live-dot pulse"></span> ORDER RECEIVED
                     </div>
-                    <span class="receipt-code-label">Order code</span>
+                    <span class="receipt-code-label">Your receipt passcode</span>
                     <code class="order-ticket-id" id="receiptTicketId"></code>
                 </div>
 
@@ -628,7 +635,7 @@
                     </div>
 
                     <h2 class="receipt-headline" id="receiptHeading" tabindex="-1">Your order is in!</h2>
-                    <p class="receipt-sub">Thank you, <strong id="receiptCustName">Coffee Lover</strong>! Your order has been sent to the team. Follow its progress with the live tracker.</p>
+                    <p class="receipt-sub">Thank you, <strong id="receiptCustName">Coffee Lover</strong>! To track on this browser, enter the passcode you chose. On another device, use your private receipt link or the QR code.</p>
 
                     <!-- Estimated Pickup Box -->
                     <div class="pickup-estimate-box">
@@ -665,12 +672,13 @@
                     </div>
 
                     <!-- Actions -->
+                    <img id="receiptTrackingQr" alt="Scan to track this order on another device" width="140" height="140" hidden>
                     <div class="receipt-actions">
                         <a href="order-status.html" class="receipt-btn primary" id="trackOrderLiveBtn" rel="noreferrer">
                             <i class="fa-solid fa-bolt"></i> Track Order Live
                         </a>
                         <button type="button" class="receipt-btn secondary" id="copyOrderCodeBtn">
-                            <i class="fa-regular fa-copy" aria-hidden="true"></i> Copy code
+                            <i class="fa-regular fa-copy" aria-hidden="true"></i> Copy passcode
                         </button>
                         <button type="button" class="receipt-btn secondary" id="printReceiptBtn">
                             <i class="fa-solid fa-print" aria-hidden="true"></i> Print / Save PDF

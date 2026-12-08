@@ -1348,6 +1348,7 @@ body.ordering-page {
 
 .ordering-page #trackOrderLiveBtn { text-decoration: none; justify-content: center; }
 .ordering-page .receipt-actions { flex-wrap: wrap; }
+.ordering-page #receiptTrackingQr:not([hidden]) { display: block; margin: 12px auto; image-rendering: pixelated; }
 .ordering-page .receipt-actions .receipt-btn { flex: 1 1 135px; min-height: 44px; }
 
 @media (max-width: 540px) {

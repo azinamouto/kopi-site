@@ -763,7 +763,7 @@ function showOrderReceipt(receipt, customerName, digitalPaymentType) {
     const delivery = receipt.fulfillment === "delivery";
     const amount = value => `₱${Number(value).toFixed(2)}`;
     const tracking = new URL("order-status.html", window.location.href);
-    tracking.hash = `code=${receipt.code}`;
+    tracking.hash = `code=${receipt.tracking_token}`;
     byId("receiptTicketId").textContent = receipt.code;
     byId("receiptCustName").textContent = customerName;
     byId("receiptOrderType").textContent = delivery ? "Delivery" : "Pickup";
@@ -772,6 +772,15 @@ function showOrderReceipt(receipt, customerName, digitalPaymentType) {
     byId("receiptPaymentMethod").textContent = `${paymentLabel} · payment due ${delivery ? "on delivery" : "at pickup"}`;
     byId("receiptTotalPaid").textContent = amount(receipt.total_amount);
     byId("trackOrderLiveBtn").href = tracking.href;
+    const qrImage = byId('receiptTrackingQr');
+    qrImage.hidden = true;
+    try {
+        const qr = window.qrcode(0, 'M');
+        qr.addData(tracking.href);
+        qr.make();
+        qrImage.src = qr.createDataURL(4);
+        qrImage.hidden = false;
+    } catch {}
     byId("receiptItemsList").innerHTML = receipt.items.map(item => `
         <div class="receipt-item-row">
             <span><strong>${Number(item.quantity)}×</strong> ${escapeHtml(item.product_name)}</span>
@@ -826,6 +835,15 @@ function initCheckoutAndCartSystem() {
     const phoneError = document.getElementById('phoneError');
     const emailInput = document.getElementById('custEmail');
     const emailError = document.getElementById('emailError');
+    const passcodeInput = document.getElementById('receiptPasscode');
+    const passcodeError = document.getElementById('passcodeError');
+    const setPasscodeError = message => {
+        passcodeError.textContent = message;
+        passcodeError.hidden = !message;
+        passcodeInput.setAttribute('aria-invalid', String(Boolean(message)));
+        if (message) passcodeInput.focus();
+    };
+    passcodeInput.addEventListener('input', () => setPasscodeError(''));
     const demoCardForm = document.getElementById('demoCardFields');
     const demoCardStatus = document.getElementById('demoCardStatus');
     const resetPaymentDemo = () => {
@@ -1059,9 +1077,14 @@ function initCheckoutAndCartSystem() {
             return;
         }
 
+        const passcode = passcodeInput.value.trim().normalize('NFC');
+        if (passcode.length > 8 || !/^[\p{L}\p{M}\p{N} _-]+$/u.test(passcode)) {
+            setPasscodeError('Choose 1–8 characters: letters, numbers, spaces, hyphens or underscores.');
+            return;
+        }
         const digitalPaymentType = document.querySelector('input[name="digitalPaymentType"]:checked')?.value;
         const payload = {
-            fulfillment,
+            fulfillment, passcode,
             customer_name: customerName,
             customer_email: emailInput.value.trim() || null,
             notes: document.getElementById("baristaNote").value.trim(),
@@ -1104,11 +1127,17 @@ function initCheckoutAndCartSystem() {
             }
             const result = await window.kopiClient.createOrder(payload);
             const receipt = result?.data;
-            if (!result?.success || !/^[A-Za-z0-9_-]{32}$/.test(receipt?.code || "") || !Array.isArray(receipt.items)) {
+            if (result?.code === 'PASSCODE_TAKEN') {
+                setPasscodeError(result.error);
+                return;
+            }
+            if (!result?.success || receipt?.code !== passcode || !/^[A-Za-z0-9_-]{32}$/.test(receipt?.tracking_token || "") || !Array.isArray(receipt.items)) {
                 setCheckoutError(result?.error || "We could not send your order. Your selections are safe; please try again.");
                 return;
             }
             showOrderReceipt(receipt, customerName, digitalPaymentType);
+            passcodeInput.value = '';
+            setPasscodeError('');
             resetPaymentDemo();
             if (checkoutSource === 'bag') {
                 cartItems = [];
@@ -1137,7 +1166,7 @@ function initCheckoutAndCartSystem() {
         if (!code.textContent) return;
         try {
             await navigator.clipboard.writeText(code.textContent);
-            showToast("Order code copied.");
+            showToast("Receipt passcode copied.");
         } catch {
             const range = document.createRange();
             range.selectNodeContents(code);

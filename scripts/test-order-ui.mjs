@@ -60,6 +60,7 @@ function harness(hash = '') {
 
 const products = await readFile(new URL('../products.js', import.meta.url), 'utf8');
 const orderingMarkup = await readFile(new URL('../products.html', import.meta.url), 'utf8');
+assert.match(orderingMarkup, /id="receiptPasscode"[^>]*maxlength="8"[^>]*required/);
 assert.match(orderingMarkup, /name="paymentMethod" value="Card \/ Apple Pay"/);
 assert.match(orderingMarkup, /name="digitalPaymentType" value="apple"/);
 assert.doesNotMatch(orderingMarkup, /id="demoCardNumber"|id="demoCardCvc"/);
@@ -161,6 +162,14 @@ await checkout.get('confirmPayBtn').handlers.click();
 assert.equal(email.focused, true, 'Invalid email blocks checkout and focuses the field');
 assert.equal(emailError.hidden, false);
 
+email.value = '';
+for (const invalid of ['', '123456789', '<name>']) {
+  checkout.get('receiptPasscode').value = invalid;
+  await checkout.get('confirmPayBtn').handlers.click();
+  assert.equal(checkout.get('passcodeError').hidden, false);
+  assert.equal(checkout.get('receiptPasscode').focused, true);
+}
+
 // Direct purchase uses a separate checkout snapshot and leaves the saved bag intact.
 vm.runInContext(`
   cartItems = [{ productId: 'bag-item', qty: 2, unitPrice: 90 }];
@@ -207,13 +216,13 @@ const pickupCode = 'p'.repeat(32);
 const notFound = 'z'.repeat(32);
 const time = new Date().toISOString();
 
-const receipt = { code: deliveryCode, fulfillment: 'delivery', payment_method: 'Cash', total_amount: 241,
+const receipt = { code: 'MinJi', tracking_token: deliveryCode, fulfillment: 'delivery', payment_method: 'Cash', total_amount: 241,
   items: [{ product_name: 'Latte & Oat Milk', quantity: 2, subtotal: 241 }] };
 checkout.context.receiptFixture = receipt;
 vm.runInContext('showOrderReceipt(receiptFixture, "Sample Name")', checkout.context);
 const expectedLink = 'https://fixture.invalid/order-status.html#code=' + deliveryCode;
 assert.equal(checkout.get('trackOrderLiveBtn').href, expectedLink);
-assert.equal(checkout.get('receiptTicketId').textContent, deliveryCode);
+assert.equal(checkout.get('receiptTicketId').textContent, 'MinJi');
 assert.equal(checkout.get('receiptOrderType').textContent, 'Delivery');
 assert.equal(checkout.get('receiptTotalPaid').textContent, '₱241.00');
 assert.match(checkout.get('receiptItemsList').innerHTML, /2×.*Latte &amp; Oat Milk/);
@@ -224,7 +233,7 @@ assert.doesNotMatch(checkout.get('receiptPaymentMethod').textContent, /preview|p
 let copiedCode;
 checkout.context.navigator.clipboard = { async writeText(value) { copiedCode = value; } };
 await checkout.get('copyOrderCodeBtn').handlers.click();
-assert.equal(copiedCode, deliveryCode);
+assert.equal(copiedCode, 'MinJi');
 let printed = false;
 checkout.context.window.print = () => { printed = true; };
 checkout.get('printReceiptBtn').handlers.click();
