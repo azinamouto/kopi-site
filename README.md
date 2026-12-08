@@ -237,7 +237,7 @@ Other variables are documented in `.env.example`.
 
 **Security:** Never commit real credentials, service-role keys, administrator passwords, or private API keys to the repository. Service-role credentials must remain server-side.
 
-Apply the database migration and set up staff accounts as described in [Deployment Notes](#08--deployment-notes) before testing checkout.
+Apply the database migrations and set up staff accounts as described in [Deployment Notes](#08--deployment-notes) before testing checkout.
 
 ### 4. Start the development server
 
@@ -273,9 +273,13 @@ node scripts/test-private-orders.mjs
 
 ## 07 / Live Order Tracking
 
-Checkout attaches an address only for delivery. After a successful order, the receipt shows the accepted items and total, fulfillment method, and a server-generated code. Customers can copy the code, follow the tracking link, scan the QR, or use **Print / Save PDF**. The QR is generated locally in the browser.
+Choosing **Card / Apple Pay** reveals an optional demo: copy the sample card’s details or choose a card from the mock wallet. Neither preview collects a full card number, connects to Apple Wallet, or sends sample details with the order. Payment is still due at pickup or on delivery.
 
-The tracking link contains the code in a URL fragment, not in the HTTP request URL. Anyone with the code can see that order's status, so customers should keep the receipt and QR private. The rate-limited lookup returns only the matching order's status, fulfillment method, and order time. It does not return names, addresses, phone numbers, or cart contents.
+The menu reads current stock and prices from `GET /api/products` on Express or Vercel. If that service is unavailable, customers can still search the last loaded menu or the bundled public catalog. The preview cannot be ordered from, and a successful empty catalog stays empty.
+
+Checkout asks customers to choose a memorable receipt passcode of 1–8 characters (for example, `MinJi7`). Passcodes ignore case. On the checkout browser the passcode is enough; on another browser, enter it with the full checkout mobile number, or the checkout email if no valid Philippine mobile was supplied. Contact details are optional for pickup. Customers without a recovery contact can use the private receipt link or scan the printed QR on another device. Clearing cookies removes same-browser recovery. If a passcode is already used on this browser or with the same contact, choose another; the bag is kept.
+
+The private link and locally generated QR contain an opaque token in the URL fragment, never the passcode or contact. Anyone with that link can see the order’s status, fulfillment method and order time, but not names, addresses, phone numbers, or cart contents. Previously issued 32-character receipt codes and links continue to work.
 
 Status updates appear automatically while the tracker is open and visible. Only signed-in staff can change the status. Older numeric tickets remain available to staff but cannot be looked up on the customer tracker.
 
@@ -289,8 +293,8 @@ Vercel serves the static storefront and runs the Node handlers in `api/` separat
 
 1. Back up the existing Supabase database and rehearse [`migrations/001-private-orders.sql`](./migrations/001-private-orders.sql) against a staging copy. Verify the `public` tables and order ID sequences match the repo schema; review any custom order views, RPCs, publications, or policies for browser access. Never rerun [`supabase_schema.sql`](./supabase_schema.sql) on an existing shop: its seed upsert can overwrite menu edits. Use it only for a fresh project.
 2. In **Vercel > Project Settings > Environment Variables**, add all three variables from the same Supabase project: `SUPABASE_URL` (HTTPS project root), `SUPABASE_ANON_KEY` (public anon or publishable key), and `SUPABASE_SERVICE_ROLE_KEY` (mark Sensitive; use a secret or legacy service-role key). Keep Vercel system variables enabled, and use separate staging credentials for Preview. Only the URL and public key are copied to `config.js`.
-3. Set up [staff sign-in](#staff-sign-in) before releasing.
-4. Once authorized, apply the migration and release together in a maintenance window. The migration is transactional and retains existing rows, but intentionally breaks the old frontend's direct order access. Do not restore public order policies as a rollback. If using Supabase Realtime, include `public.products` only, not order tables; visible menus also poll every 15 seconds.
+3. Rehearse [`migrations/002-receipt-passcodes.sql`](./migrations/002-receipt-passcodes.sql) after migration 001. Set a stable, random, server-only `RECEIPT_LOOKUP_SECRET` (at least 32 random bytes) before enabling passcodes. If omitted, the service-role key is used; changing the lookup secret breaks short-code recovery for existing orders, but not their private links. Set up [staff sign-in](#staff-sign-in) before releasing.
+4. Once authorized, apply outstanding migrations **in numeric order** before releasing checkout. They retain existing rows. Do not restore public order policies as a rollback. If using Supabase Realtime, include `public.products` only, not order tables; visible menus also poll every 15 seconds.
 5. Verify pickup and delivery receipts, scan a QR, test a staff status change, and confirm public and customer order reads/writes are denied. Edit a test product as staff and check a separate customer session updates without reload.
 
 The repository's deployment script:
