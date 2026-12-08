@@ -20,13 +20,19 @@ function keyRole(key) {
 }
 
 if (!local && process.env.VERCEL === '1') {
-  if (!url || !anonKey || !serverKey) {
-    throw new Error('Set SUPABASE_URL, SUPABASE_ANON_KEY and SUPABASE_SERVICE_ROLE_KEY in Vercel for this environment.');
+  // Vercel supplies these to the API functions at runtime. A static build must
+  // not require a server secret just to copy public files into dist/.
+  if (!url || !serverKey) {
+    console.warn('Order and staff APIs require SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY in Vercel environment variables.');
   }
+}
+if (url) {
   const project = URL.canParse(url) && new URL(url);
   if (!project || project.protocol !== 'https:' || project.href !== project.origin + '/') {
     throw new Error('SUPABASE_URL must be the HTTPS project root, without credentials, query or path.');
   }
+}
+if (serverKey) {
   if (serverKey === anonKey || (!serverKey.startsWith('sb_secret_') && keyRole(serverKey) !== 'service_role')) {
     throw new Error('SUPABASE_SERVICE_ROLE_KEY must be a separate Supabase secret or service-role key.');
   }
