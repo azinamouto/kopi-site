@@ -758,7 +758,7 @@ function initDeliveryAddress() {
     } };
 }
 
-function showOrderReceipt(receipt, customerName) {
+function showOrderReceipt(receipt, customerName, digitalPaymentType) {
     const byId = id => document.getElementById(id);
     const delivery = receipt.fulfillment === "delivery";
     const amount = value => `₱${Number(value).toFixed(2)}`;
@@ -767,7 +767,7 @@ function showOrderReceipt(receipt, customerName) {
     byId("receiptTicketId").textContent = receipt.code;
     byId("receiptCustName").textContent = customerName;
     byId("receiptOrderType").textContent = delivery ? "Delivery" : "Pickup";
-    const digitalChoice = document.querySelector('input[name="digitalPaymentType"]:checked')?.value === 'apple' ? 'Apple Pay' : 'Card';
+    const digitalChoice = digitalPaymentType === 'apple' ? 'Apple Pay' : 'Card';
     const paymentLabel = receipt.payment_method === 'Card / Apple Pay' ? digitalChoice : receipt.payment_method;
     byId("receiptPaymentMethod").textContent = `${paymentLabel} · payment due ${delivery ? "on delivery" : "at pickup"}`;
     byId("receiptTotalPaid").textContent = amount(receipt.total_amount);
@@ -826,6 +826,18 @@ function initCheckoutAndCartSystem() {
     const phoneError = document.getElementById('phoneError');
     const emailInput = document.getElementById('custEmail');
     const emailError = document.getElementById('emailError');
+    const demoCardForm = document.getElementById('demoCardFields');
+    const demoCardStatus = document.getElementById('demoCardStatus');
+    const resetPaymentDemo = () => {
+        demoCardForm.reset();
+        demoCardStatus.textContent = '';
+        document.getElementById('demoWalletCard').selectedIndex = 0;
+    };
+    demoCardForm.addEventListener('submit', event => {
+        event.preventDefault();
+        demoCardStatus.textContent = 'Sample details match. No payment was taken.';
+    });
+    demoCardForm.addEventListener('input', () => { demoCardStatus.textContent = ''; });
     const syncPaymentInstructions = () => {
         const method = document.querySelector('input[name="paymentMethod"]:checked')?.value || 'GCash / Maya';
         const delivery = document.querySelector('input[name="fulfillment"]:checked')?.value === 'delivery';
@@ -833,16 +845,18 @@ function initCheckoutAndCartSystem() {
         const digitalChoice = document.getElementById('digitalPaymentChoice');
         const choice = document.querySelector('input[name="digitalPaymentType"]:checked')?.value === 'apple' ? 'Apple Pay' : 'card';
         document.getElementById('showGcashQrBtn').hidden = method !== 'GCash / Maya';
-        digitalChoice.hidden = method !== 'Card / Apple Pay';
+        const digital = method === 'Card / Apple Pay';
+        digitalChoice.hidden = !digital;
+        demoCardForm.hidden = !digital || choice !== 'card';
+        document.getElementById('applePayDemo').hidden = !digital || choice !== 'Apple Pay';
         document.getElementById('paymentInstructionText').textContent = method === 'Cash'
             ? `Pay cash ${timing}. No payment is taken online.`
-            : method === 'Card / Apple Pay'
-                ? `Pay by ${choice} ${timing}. Your order is sent now; payment is completed when you receive it.`
+            : digital
+                ? `Pay by ${choice} ${timing}. No payment is taken online.`
                 : `Pay with GCash or Maya ${timing}. Placing an order does not confirm payment.`;
         document.getElementById('cardTiming').textContent = `Pay ${timing}`;
     };
     syncPaymentInstructions();
-    document.querySelectorAll('input[name="digitalPaymentType"]').forEach(input => input.addEventListener('change', syncPaymentInstructions));
 
     function validateEmail() {
         if (!emailInput) return true;
@@ -964,6 +978,7 @@ function initCheckoutAndCartSystem() {
     function closeCheckout() {
         if (confirmPayBtn?.classList.contains("is-brewing")) return;
         closeGcashQr();
+        resetPaymentDemo();
         if (checkoutModal) checkoutModal.classList.remove("open");
         if (checkoutBackdrop) checkoutBackdrop.classList.remove("open");
         checkoutItems = null;
@@ -977,13 +992,14 @@ function initCheckoutAndCartSystem() {
         if (backToBag) openBag();
     });
     if (checkoutBackdrop) checkoutBackdrop.addEventListener("click", closeCheckout);
-    document.querySelectorAll('input[name="fulfillment"], input[name="pickupStyle"], input[name="paymentMethod"]').forEach(input => {
+    document.querySelectorAll('input[name="fulfillment"], input[name="pickupStyle"], input[name="paymentMethod"], input[name="digitalPaymentType"]').forEach(input => {
         input.addEventListener('change', () => {
             document.querySelectorAll(`input[name="${input.name}"]`).forEach(radio => {
                 radio.closest('label').classList.toggle('active', radio.checked);
             });
             if (input.name === "fulfillment") deliveryAddress.sync();
-            if (input.name === "fulfillment" || input.name === "paymentMethod") syncPaymentInstructions();
+            if (input.name === "paymentMethod" || input.name === "digitalPaymentType") resetPaymentDemo();
+            if (input.name !== "pickupStyle") syncPaymentInstructions();
         });
     });
     document.getElementById('custName')?.addEventListener('input', event => {
@@ -1043,6 +1059,7 @@ function initCheckoutAndCartSystem() {
             return;
         }
 
+        const digitalPaymentType = document.querySelector('input[name="digitalPaymentType"]:checked')?.value;
         const payload = {
             fulfillment,
             customer_name: customerName,
@@ -1091,7 +1108,8 @@ function initCheckoutAndCartSystem() {
                 setCheckoutError(result?.error || "We could not send your order. Your selections are safe; please try again.");
                 return;
             }
-            showOrderReceipt(receipt, customerName);
+            showOrderReceipt(receipt, customerName, digitalPaymentType);
+            resetPaymentDemo();
             if (checkoutSource === 'bag') {
                 cartItems = [];
                 updateCartBadge();

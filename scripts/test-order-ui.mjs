@@ -63,9 +63,49 @@ const orderingMarkup = await readFile(new URL('../products.html', import.meta.ur
 assert.match(orderingMarkup, /name="paymentMethod" value="Card \/ Apple Pay"/);
 assert.match(orderingMarkup, /name="digitalPaymentType" value="apple"/);
 assert.doesNotMatch(orderingMarkup, /id="demoCardNumber"|id="demoCardCvc"/);
+const sampleFormMarkup = orderingMarkup.match(/<form\b[^>]*id="demoCardFields"[^>]*>[\s\S]*?<\/form>/)[0];
+assert.doesNotMatch(sampleFormMarkup, /\bname=|autocomplete="cc-/);
+assert.match(sampleFormMarkup, /id="sampleLastFour"[^>]*maxlength="4"/);
 const checkout = harness();
+const paymentRadios = Object.entries({paymentMethod: ['GCash / Maya', 'Cash', 'Card / Apple Pay'], digitalPaymentType: ['card', 'apple']})
+  .flatMap(([name, values]) => values.map((value, index) => Object.assign(new Element(), { name, value, checked: index === 0, closest: () => new Element() })));
+checkout.document.querySelectorAll = selector => paymentRadios.filter(radio => selector.split(', ').includes(`input[name="${radio.name}"]`));
+checkout.document.querySelector = selector => paymentRadios.find(radio => radio.checked && selector === `input[name="${radio.name}"]:checked`);
+function choosePayment(name, value) {
+  const group = paymentRadios.filter(radio => radio.name === name);
+  group.forEach(radio => { radio.checked = radio.value === value; });
+  group.find(radio => radio.checked).handlers.change();
+}
+const sampleForm = checkout.get('demoCardFields');
+sampleForm.reset = () => { checkout.get('sampleLastFour').value = ''; };
 vm.runInContext(products, checkout.context);
 vm.runInContext('initCheckoutAndCartSystem()', checkout.context);
+assert.equal(sampleForm.hidden, true);
+assert.equal(checkout.get('applePayDemo').hidden, true);
+choosePayment('paymentMethod', 'Card / Apple Pay');
+assert.equal(sampleForm.hidden, false);
+assert.equal(checkout.get('applePayDemo').hidden, true);
+assert.equal(checkout.get('showGcashQrBtn').hidden, true);
+checkout.get('sampleLastFour').value = '4242';
+const demoSubmit = new Event('submit', { cancelable: true });
+sampleForm.handlers.submit(demoSubmit);
+assert.equal(demoSubmit.defaultPrevented, true);
+assert.match(checkout.get('demoCardStatus').textContent, /no payment/i);
+choosePayment('digitalPaymentType', 'apple');
+assert.equal(sampleForm.hidden, true);
+assert.equal(checkout.get('demoCardStatus').textContent, '');
+assert.equal(checkout.get('sampleLastFour').value, '');
+assert.equal(checkout.get('applePayDemo').hidden, false);
+checkout.get('demoWalletCard').selectedIndex = 1;
+for (const method of ['Cash', 'GCash / Maya']) {
+  choosePayment('paymentMethod', method);
+  assert.equal(checkout.get('digitalPaymentChoice').hidden, true);
+  assert.equal(sampleForm.hidden, true);
+  assert.equal(checkout.get('applePayDemo').hidden, true);
+  assert.equal(checkout.get('demoWalletCard').selectedIndex, 0);
+  assert.equal(checkout.get('showGcashQrBtn').hidden, method !== 'GCash / Maya');
+}
+
 const phone = checkout.get('custPhone');
 const error = checkout.get('phoneError');
 phone.value = '091234567890';
@@ -177,9 +217,8 @@ assert.equal(checkout.get('receiptTicketId').textContent, deliveryCode);
 assert.equal(checkout.get('receiptOrderType').textContent, 'Delivery');
 assert.equal(checkout.get('receiptTotalPaid').textContent, '₱241.00');
 assert.match(checkout.get('receiptItemsList').innerHTML, /2×.*Latte &amp; Oat Milk/);
-checkout.document.querySelector = selector => selector.includes('digitalPaymentType') ? { value: 'apple' } : null;
 checkout.context.cardReceiptFixture = { ...receipt, payment_method: 'Card / Apple Pay' };
-vm.runInContext('showOrderReceipt(cardReceiptFixture, "Sample Name")', checkout.context);
+vm.runInContext('showOrderReceipt(cardReceiptFixture, "Sample Name", "apple")', checkout.context);
 assert.match(checkout.get('receiptPaymentMethod').textContent, /Apple Pay.*payment due on delivery/);
 assert.doesNotMatch(checkout.get('receiptPaymentMethod').textContent, /preview|paid/i);
 let copiedCode;

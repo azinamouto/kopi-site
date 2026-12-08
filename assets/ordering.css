@@ -972,16 +972,25 @@ body.ordering-page {
 .ordering-page .favorite-add-btn, .ordering-page .favorite-remove-btn { min-height: 38px; border-radius: 9px; border: 1px solid #cfae91; background: #fff; color: #4a2c20; padding: 6px 10px; font-size: 12px; font-weight: 700; }
 .ordering-page .favorite-add-btn:disabled { opacity: .55; cursor: not-allowed; }
 .ordering-page .favorite-remove-btn { width: 38px; padding: 6px; }
-.ordering-page .digital-payment-details { margin-top: 14px; padding: 16px; border: 1px solid #e0c9b0; border-radius: 14px; background: #fffaf2; }
+.ordering-page .digital-payment-details { display: grid; gap: 12px; margin-top: 14px; padding: 16px; border: 1px solid #e0c9b0; border-radius: 14px; background: #fffaf2; }
 .ordering-page .digital-payment-switch { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
 .ordering-page .digital-payment-switch label { display: inline-flex; align-items: center; gap: 7px; padding: 8px 12px; border: 1px solid #cfb49a; border-radius: 10px; background: #fff; color: #4a2c20; cursor: pointer; font-size: 13px; font-weight: 700; }
-.ordering-page #demoCardFields h4 { margin: 14px 0 10px; font-size: 15px; font-weight: 700; }
+.ordering-page .digital-payment-switch label:has(:checked) { border-color: var(--kopi-terracotta); background: #f9ebdc; }
+.ordering-page .digital-payment-details h4 { margin: 0; font-size: 17px; font-weight: 700; }
+.ordering-page .digital-payment-details .input-field { min-width: 0; }
+.ordering-page .digital-payment-details :is(input, select) { min-width: 0; width: 100%; }
 .ordering-page .demo-card-preview { width: min(100%, 320px); aspect-ratio: 1.7; display: flex; flex-direction: column; justify-content: space-between; padding: 17px 20px; border-radius: 17px; background: linear-gradient(135deg, #794c35, #2b1a17 75%); color: #fff8ed; box-shadow: 0 12px 25px rgba(43, 26, 23, .22); }
 .ordering-page .demo-card-top, .ordering-page .demo-card-bottom { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 11px; font-weight: 700; letter-spacing: .08em; }
 .ordering-page .demo-card-top { font-size: 16px; }
 .ordering-page .demo-card-chip { width: 35px; height: 26px; border-radius: 5px; background: linear-gradient(135deg, #f7dcab, #bc925c); }
-.ordering-page .demo-card-number { font-size: 18px; letter-spacing: .1em; white-space: nowrap; }
-.ordering-page .apple-pay-preview { display: flex; align-items: center; gap: 16px; min-height: 100px; padding: 16px; border-radius: 14px; background: #2b1a17; color: #fff8ed; }
+.ordering-page .demo-card-number { font-size: clamp(14px, 4vw, 18px); letter-spacing: .08em; }
+.ordering-page .demo-card-bottom { flex-wrap: wrap; gap: 4px 10px; }
+.ordering-page .demo-card-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 12px; }
+.ordering-page .demo-card-actions .payment-qr-link { margin: 0; min-height: 44px; }
+.ordering-page .apple-pay-preview { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; min-height: 100px; padding: 16px; border-radius: 14px; background: #2b1a17; color: #fff8ed; }
+.ordering-page .apple-pay-preview .input-field { flex: 1 1 170px; }
+.ordering-page .apple-pay-preview label { color: inherit; }
+.ordering-page .apple-pay-preview select { min-height: 44px; padding: 8px; border: 1px solid var(--kopi-border); border-radius: 10px; background: white; color: var(--kopi-dark); font: inherit; font-size: 16px; }
 .ordering-page .apple-pay-preview i { font-size: 38px; }
 .ordering-page .apple-pay-preview p { margin: 0; }
 .ordering-page .payment-demo-note, .ordering-page .apple-pay-preview { font-size: 12px; line-height: 1.5; }

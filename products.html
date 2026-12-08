@@ -517,13 +517,59 @@
                         </label>
 
                     </div>
-                    <div class="payment-instructions" id="paymentInstructions" aria-live="polite">
-                        <p id="paymentInstructionText">Pay with GCash or Maya when you receive your order. Placing an order does not confirm payment.</p>
+                    <div class="payment-instructions" id="paymentInstructions">
+                        <p id="paymentInstructionText" aria-live="polite">Pay with GCash or Maya when you receive your order. Placing an order does not confirm payment.</p>
                         <button type="button" class="payment-qr-link" id="showGcashQrBtn"><i class="fa-solid fa-qrcode" aria-hidden="true"></i> View GCash QR instructions</button>
                         <div class="digital-payment-switch" id="digitalPaymentChoice" role="radiogroup" aria-label="Card payment type" hidden>
-                            <label><input type="radio" name="digitalPaymentType" value="card" checked> Card</label>
-                            <label><input type="radio" name="digitalPaymentType" value="apple"> <i class="fa-brands fa-apple-pay" aria-hidden="true"></i> Apple Pay</label>
+                            <label><input type="radio" name="digitalPaymentType" value="card" aria-controls="demoCardFields" checked> Card</label>
+                            <label><input type="radio" name="digitalPaymentType" value="apple" aria-controls="applePayDemo"> <i class="fa-brands fa-apple-pay" aria-hidden="true"></i> Apple Pay</label>
                         </div>
+                        <form class="digital-payment-details" id="demoCardFields" aria-labelledby="demoCardHeading" autocomplete="off" hidden>
+                            <h4 id="demoCardHeading">Try a sample card</h4>
+                            <p class="payment-demo-note">This demo is optional. Use the details on the sample card, never your own.</p>
+                            <div class="demo-card-preview">
+                                <div class="demo-card-top"><strong>KKEOPI</strong><small>DEMO CARD</small></div>
+                                <span class="demo-card-chip" aria-hidden="true"></span>
+                                <span class="demo-card-number"><span aria-hidden="true">•••• •••• •••• </span><span class="visually-hidden">Ending in </span>4242</span>
+                                <div class="demo-card-bottom"><span>Kopi Guest</span><span>EXP 12/30</span><span>CODE CUP</span></div>
+                            </div>
+                            <div class="form-grid">
+                                <div class="input-field">
+                                    <label for="sampleHolder">Name on sample card</label>
+                                    <input id="sampleHolder" type="text" placeholder="Kopi Guest" maxlength="10" pattern="[Kk][Oo][Pp][Ii] [Gg][Uu][Ee][Ss][Tt]" title="Use the sample name: Kopi Guest" required>
+                                </div>
+                                <div class="input-field">
+                                    <label for="sampleLastFour">Card number (last 4 only)</label>
+                                    <input id="sampleLastFour" type="text" inputmode="numeric" maxlength="4" placeholder="4242" pattern="4242" title="Use the sample card ending: 4242" required>
+                                </div>
+                                <div class="input-field">
+                                    <label for="sampleExpiry">Expiry (MM/YY)</label>
+                                    <input id="sampleExpiry" type="text" inputmode="numeric" maxlength="5" placeholder="12/30" pattern="12/?30" title="Use the sample expiry: 12/30 or 1230" required>
+                                </div>
+                                <div class="input-field">
+                                    <label for="sampleCode">Demo security code</label>
+                                    <input id="sampleCode" type="text" maxlength="3" placeholder="CUP" pattern="[Cc][Uu][Pp]" title="Use the word CUP, not a real security code" autocapitalize="characters" required>
+                                </div>
+                            </div>
+                            <div class="demo-card-actions">
+                                <button type="submit" class="payment-qr-link">Check sample details</button>
+                                <span id="demoCardStatus" role="status"></span>
+                            </div>
+                        </form>
+                        <section class="digital-payment-details" id="applePayDemo" aria-labelledby="applePayDemoHeading" hidden>
+                            <h4 id="applePayDemoHeading">Apple Pay demo</h4>
+                            <p class="payment-demo-note">Try a sample wallet card. This preview won’t open your Wallet or charge you.</p>
+                            <div class="apple-pay-preview">
+                                <i class="fa-brands fa-apple-pay" aria-hidden="true"></i>
+                                <div class="input-field">
+                                    <label for="demoWalletCard">Choose a demo wallet card</label>
+                                    <select id="demoWalletCard" autocomplete="off">
+                                        <option>Kopi Everyday •••• 4242</option>
+                                        <option>Kopi Rewards •••• 1881</option>
+                                    </select>
+                                </div>
+                            </div>
+                        </section>
                     </div>
 
                 </div></div><aside class="checkout-summary" aria-label="Order summary"><h3>Your order</h3><div id="checkoutItemsList"></div>
