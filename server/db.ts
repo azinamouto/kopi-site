@@ -1,6 +1,7 @@
 import 'dotenv/config';
 import fs from 'fs';
 import path from 'path';
+import '../assets/menu-catalog.js';
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 
 const DEFAULT_SUPABASE_URL = 'https://yyykmhmewczslydoyawq.supabase.co';
@@ -64,129 +65,10 @@ export interface Order {
 }
 
 // Initial Seed Products (Matches the 4-table Supabase schema)
-const SEED_PRODUCTS: Product[] = [
-  {
-    id: 'iced-latte',
-    name: 'Iced Latte',
-    description: 'Rich espresso poured over chilled silky milk and crystal clear ice cubes.',
-    price: 120,
-    image: 'https://images.unsplash.com/photo-1517701604599-bb29b565090c?auto=format&fit=crop&w=800&q=80',
-    category: 'Coffee',
-    is_available: true,
-    created_at: new Date().toISOString(),
-    updated_at: new Date().toISOString(),
-  },
-  {
-    id: 'spanish-latte',
-    name: 'Spanish Latte',
-    description: 'Double espresso combined with fresh textured milk and sweet condensed milk drizzle.',
-    price: 140,
-    image: 'https://images.unsplash.com/photo-1541167760496-1628856ab772?auto=format&fit=crop&w=800&q=80',
-    category: 'Coffee',
-    is_available: true,
-    created_at: new Date().toISOString(),
-    updated_at: new Date().toISOString(),
-  },
-  {
-    id: 'matcha-latte',
-    name: 'Matcha Latte',
-    description: 'Ceremonial grade Uji Japanese matcha whisked with silky milk and gentle sweetness.',
-    price: 130,
-    image: 'https://cdn.shopify.com/s/files/1/0560/1699/4381/files/unnamed-1_1024x1024_a794ea7e-13eb-4360-9b3b-96cd7c8c3113.webp?v=1782242740',
-    category: 'Non-Coffee',
-    is_available: true,
-    created_at: new Date().toISOString(),
-    updated_at: new Date().toISOString(),
-  },
-  {
-    id: 'caramel-macchiato',
-    name: 'Caramel Macchiato',
-    description: 'Velvety milk infused with vanilla, marked with dark espresso and golden caramel drizzle.',
-    price: 165,
-    image: 'https://frostingandfettuccine.com/wp-content/uploads/2022/12/Caramel-Iced-Coffee-6.jpg',
-    category: 'Coffee',
-    is_available: true,
-    created_at: new Date().toISOString(),
-    updated_at: new Date().toISOString(),
-  },
-  {
-    id: 'hazelnut-latte',
-    name: 'Hazelnut Latte',
-    description: 'Smooth espresso blended with slow-roasted hazelnut cream and velvety microfoam.',
-    price: 170,
-    image: 'https://i.pinimg.com/736x/ca/73/28/ca732820d569e6c2a5d3f7ee340ab848.jpg',
-    category: 'Coffee',
-    is_available: true,
-    created_at: new Date().toISOString(),
-    updated_at: new Date().toISOString(),
-  },
-  {
-    id: 'iced-americano',
-    name: 'Iced Americano',
-    description: 'Iconic Korean cafe staple: crisp iced double shot of high-altitude Arabica blend.',
-    price: 110,
-    image: 'https://images.unsplash.com/photo-1551030173-122aabc4489c?auto=format&fit=crop&w=800&q=80',
-    category: 'Coffee',
-    is_available: true,
-    created_at: new Date().toISOString(),
-    updated_at: new Date().toISOString(),
-  },
-  {
-    id: 'strawberry-cream-latte',
-    name: 'Strawberry Cream Latte',
-    description: 'Chuncheon strawberry compote with real fruit chunks topped with creamy milk and cold foam.',
-    price: 155,
-    image: 'https://images.unsplash.com/photo-1509042239860-f550ce710b93?auto=format&fit=crop&w=800&q=80',
-    category: 'Non-Coffee',
-    is_available: true,
-    created_at: new Date().toISOString(),
-    updated_at: new Date().toISOString(),
-  },
-  {
-    id: 'peach-hibiscus-tea',
-    name: 'Peach Hibiscus Tea',
-    description: 'Cold-brewed Egyptian hibiscus infused with sweet white peach puree and edible blossoms.',
-    price: 145,
-    image: 'https://images.unsplash.com/photo-1556679343-c7306c1976bc?auto=format&fit=crop&w=800&q=80',
-    category: 'Non-Coffee',
-    is_available: true,
-    created_at: new Date().toISOString(),
-    updated_at: new Date().toISOString(),
-  },
-  {
-    id: 'butter-croissant',
-    name: 'Artisan Butter Croissant',
-    description: 'Flaky, 36-layer French butter croissant baked fresh every morning with golden crumb.',
-    price: 95,
-    image: 'https://images.unsplash.com/photo-1555507036-ab1f4038808a?auto=format&fit=crop&w=800&q=80',
-    category: 'Pastries',
-    is_available: true,
-    created_at: new Date().toISOString(),
-    updated_at: new Date().toISOString(),
-  },
-  {
-    id: 'apple-turnover',
-    name: 'Spiced Apple Turnover',
-    description: 'Crisp puff pastry pocket filled with slow-simmered cinnamon Fuji apples and raw sugar glaze.',
-    price: 110,
-    image: 'https://sallysbakingaddiction.com/wp-content/uploads/2013/09/homemade-apple-turnovers-2-600x600.jpg',
-    category: 'Pastries',
-    is_available: true,
-    created_at: new Date().toISOString(),
-    updated_at: new Date().toISOString(),
-  },
-  {
-    id: 'pain-au-chocolat',
-    name: 'Pain au Chocolat',
-    description: 'Buttery laminated pastry dough folded around double batons of 70% dark Valrhona chocolate.',
-    price: 105,
-    image: 'https://images.unsplash.com/photo-1530610476181-d83430b64dcd?auto=format&fit=crop&w=800&q=80',
-    category: 'Pastries',
-    is_available: true,
-    created_at: new Date().toISOString(),
-    updated_at: new Date().toISOString(),
-  },
-];
+const SEED_PRODUCTS: Product[] = globalThis.KKEOPI_MENU_CATALOG.map(product => ({
+  ...product, category: product.category as Product['category'], is_available: true,
+  created_at: new Date().toISOString(), updated_at: new Date().toISOString(),
+}));
 
 function slugify(text: string): string {
   return text
@@ -300,14 +182,7 @@ class DatabaseService {
       if (fs.existsSync(this.storageFile)) {
         const raw = fs.readFileSync(this.storageFile, 'utf-8');
         const parsed = JSON.parse(raw);
-        if (parsed.products && parsed.products.length > 0) {
-          // Ensure all seed products exist in local store
-          const existingIds = new Set(parsed.products.map((p: Product) => p.id));
-          for (const seed of SEED_PRODUCTS) {
-            if (!existingIds.has(seed.id)) {
-              parsed.products.push(seed);
-            }
-          }
+        if (Array.isArray(parsed.products)) {
           this.memoryStore = parsed;
         }
       } else {
@@ -356,26 +231,6 @@ class DatabaseService {
         this.isSupabaseConnected = true;
         this.supabaseStatusMessage = 'Connected to remote Supabase PostgreSQL';
         console.log('[DB] Connected to Supabase PostgreSQL database.');
-
-        // Ensure all seed products (including peach-hibiscus-tea) are present in remote products table
-        try {
-          await this.supabase
-            .from('products')
-            .upsert(
-              this.memoryStore.products.map((p) => ({
-                id: p.id,
-                name: p.name,
-                description: p.description,
-                price: p.price,
-                image: p.image,
-                category: p.category,
-                is_available: p.is_available,
-              })),
-              { onConflict: 'id', ignoreDuplicates: true }
-            );
-        } catch {
-          // Ignore seed sync notice if RLS restricts anonymous upsert
-        }
       } else {
         this.isSupabaseConnected = false;
         const msg = String(error.message || '');
@@ -481,7 +336,7 @@ class DatabaseService {
           .from('products')
           .select('*')
           .order('created_at', { ascending: false });
-        if (!error && data && data.length > 0) {
+        if (!error && Array.isArray(data)) {
           let normalized = data.map((p) => this.normalizeProduct(p));
           if (category && category !== 'all') {
             normalized = normalized.filter(
@@ -495,7 +350,11 @@ class DatabaseService {
       }
     }
 
-    let list = this.memoryStore.products;
+    return this.getLocalProducts(category);
+  }
+
+  public getLocalProducts(category?: string): Product[] {
+    let list = this.memoryStore.products.map(product => this.normalizeProduct(product));
     if (category && category !== 'all') {
       list = list.filter((p) => p.category.toLowerCase() === category.toLowerCase());
     }
