@@ -4,7 +4,7 @@ import path from 'path';
 import { WebSocketServer, WebSocket } from 'ws';
 import { createServer as createViteServer } from 'vite';
 import { db } from './server/db.js';
-import { getStaff, ordersEndpoint, staffProductsEndpoint, staffSessionEndpoint, trackingEndpoint } from './lib/orders.mjs';
+import { getStaff, makeProductsEndpoint, ordersEndpoint, staffProductsEndpoint, staffSessionEndpoint, trackingEndpoint } from './lib/orders.mjs';
 
 const app = express();
 const PORT = 3002;
@@ -38,15 +38,7 @@ async function requireAdminAuth(req: Request, res: Response, next: () => void) {
 // 1. PRODUCTS API
 
 // GET /api/products - Get all products with optional category filter
-app.get('/api/products', async (req: Request, res: Response) => {
-  try {
-    const category = req.query.category as string | undefined;
-    const products = await db.getProducts(category);
-    res.json({ success: true, data: products });
-  } catch (err: any) {
-    res.status(500).json({ success: false, error: err.message || 'Failed to fetch products' });
-  }
-});
+app.get('/api/products', makeProductsEndpoint((category: string) => db.getLocalProducts(category)));
 
 // GET /api/products/:id - Get single product
 app.get('/api/products/:id', async (req: Request, res: Response) => {
