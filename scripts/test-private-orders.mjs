@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import orders from '../api/orders.js';
 import track from '../api/track-order.js';
 
-process.env.SUPABASE_URL = 'https://supabase.fixture.invalid';
+process.env.SUPABASE_URL = 'https://fixture.supabase.co';
 process.env.SUPABASE_SERVICE_ROLE_KEY = 'sb_secret_fixture';
 process.env.VERCEL = '1';
 const rows = [];

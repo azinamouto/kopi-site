@@ -103,6 +103,5 @@
 }
 @media(prefers-reduced-motion:reduce) { .customer-site *, .customer-site *::before, .customer-site *::after { animation:none!important; transition:none!important; scroll-behavior:auto!important; } .hero-art,.ordering-page .cart-card:hover { transform:none; } }
 @media print { .brew-scene { display:none; } .tracker-page .tracker-grid { display:block; } .tracker-page .surface-panel { box-shadow:none; break-inside:avoid; } }
-@view-transition { navigation:auto; }
 ::view-transition-old(root),::view-transition-new(root) { animation-duration:.18s; }
 @media(prefers-reduced-motion:reduce) { ::view-transition-old(root),::view-transition-new(root) { animation:none; } }

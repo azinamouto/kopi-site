@@ -4,10 +4,6 @@
  * with cross-tab BroadcastChannel and optional Node API sync. No XAMPP required.
  */
 
-const DEFAULT_SUPABASE_URL = 'https://yyykmhmewczslydoyawq.supabase.co';
-const DEFAULT_SUPABASE_ANON_KEY =
-  'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inl5eWttaG1ld2N6c2x5ZG95YXdxIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTA3OTg1NjYsImV4cCI6MjEwNjM3NDU2Nn0.qmAV-9fU1Uubv96zSfINmLSl8X6-4ZdlvvV_5eafLgE';
-
 function cleanSupabaseUrl(raw) {
   if (!raw || typeof raw !== 'string') return '';
   let url = raw.trim().replace(/^['"]+|['"]+$/g, '').trim();
@@ -80,13 +76,9 @@ class KkeopiClient {
 
     this.supabaseInitPromise = (async () => {
       try {
-        let supabaseUrl = cleanSupabaseUrl(window.KKEOPI_CONFIG?.supabaseUrl) || DEFAULT_SUPABASE_URL;
-        let supabaseAnonKey =
-          (window.KKEOPI_CONFIG?.supabaseAnonKey || '').trim() || DEFAULT_SUPABASE_ANON_KEY;
-
-        if (supabaseAnonKey.includes('YOUR_SUPABASE_ANON_KEY')) {
-          supabaseAnonKey = DEFAULT_SUPABASE_ANON_KEY;
-        }
+        const supabaseUrl = cleanSupabaseUrl(window.KKEOPI_CONFIG?.supabaseUrl);
+        const supabaseAnonKey = (window.KKEOPI_CONFIG?.supabaseAnonKey || '').trim();
+        if (!/^https:\/\/[a-z0-9-]+\.supabase\.co$/i.test(supabaseUrl) || !supabaseAnonKey) return null;
 
         // Ensure @supabase/supabase-js is loaded in browser
         if (!window.supabase || !window.supabase.createClient) {
@@ -113,11 +105,12 @@ class KkeopiClient {
           },
         });
 
-        // Mark live status as connected
-        this.emit('ws:status', { connected: true, mode: 'supabase' });
-
         // Subscribe to public menu changes only
-        this.setupSupabaseRealtime();
+        void this.setupSupabaseRealtime();
+        window.addEventListener('online', () => { void this.setupSupabaseRealtime(); });
+        document.addEventListener('visibilitychange', () => {
+          if (!document.hidden) void this.setupSupabaseRealtime();
+        });
 
         // Listen to Supabase Auth state changes
         this.supabase.auth.onAuthStateChange((event, session) => {
@@ -147,10 +140,13 @@ class KkeopiClient {
     return this.supabaseInitPromise;
   }
 
-  setupSupabaseRealtime() {
-    if (!this.supabase || this.realtimeChannel) return;
+  async setupSupabaseRealtime() {
+    if (!this.supabase || this.realtimeChannel || this.realtimeProbe || navigator.onLine === false) return;
+    this.realtimeProbe = true;
     try {
-      this.realtimeChannel = this.supabase
+      const { error } = await this.supabase.from('products').select('id').limit(1);
+      if (error) return;
+      const channel = this.supabase
         .channel('kkeopi-realtime-db')
         .on(
           'postgres_changes',
@@ -166,12 +162,20 @@ class KkeopiClient {
           }
         )
         .subscribe((status) => {
+          if (this.realtimeChannel !== channel) return;
           if (status === 'SUBSCRIBED') {
             this.emit('ws:status', { connected: true, mode: 'supabase-realtime' });
+          } else if (['CHANNEL_ERROR', 'TIMED_OUT', 'CLOSED'].includes(status)) {
+            this.realtimeChannel = null;
+            void this.supabase.removeChannel(channel);
+            this.emit('ws:status', { connected: false, mode: 'polling' });
           }
         });
+      this.realtimeChannel = channel;
     } catch {
       // Realtime optional; polling + BroadcastChannel also active
+    } finally {
+      this.realtimeProbe = false;
     }
   }
 
@@ -240,7 +244,7 @@ class KkeopiClient {
   async signInWithGoogle() {
     await this.ensureSupabase();
     if (!this.supabase) {
-      return this.loginDemoUser();
+      throw new Error('Google sign-in is unavailable. Check the Supabase connection.');
     }
 
     const redirectUrl = window.location.origin + window.location.pathname;
@@ -366,46 +370,6 @@ class KkeopiClient {
     return this.isAdminAuthenticated() || (this.currentUser && this.currentUser.role === 'ADMIN');
   }
 
-  async loginDemoUser() {
-    const fakeUuid = 'c892c138-0000-4000-8000-000000000002';
-
-    const user = {
-      id: fakeUuid,
-      name: 'Juan Dela Cruz',
-      email: 'juan.delacruz@gmail.com',
-      avatar: 'https://api.dicebear.com/7.x/adventurer/svg?seed=Juan',
-      role: 'CUSTOMER',
-      token: fakeUuid,
-    };
-
-    this.currentUser = user;
-    localStorage.setItem('kkeopi_user', JSON.stringify(user));
-    this.emit('auth:change', user);
-
-    try {
-      const sb = await this.ensureSupabase();
-      if (sb) {
-        await sb.from('users').upsert(
-          [
-            {
-              id: user.id,
-              name: user.name,
-              email: user.email,
-              profile_image: user.avatar,
-              role: 'CUSTOMER',
-              updated_at: new Date().toISOString(),
-            },
-          ],
-          { onConflict: 'id' }
-        );
-      }
-    } catch {
-      // Ignore
-    }
-
-    return { success: true, user };
-  }
-
   // --- AUDIO CHIME (Web Audio API) ---
   playChime(type = 'order') {
     try {
@@ -501,7 +465,7 @@ class KkeopiClient {
   }
 
   startPollingFallback() {
-    this.emit('ws:status', { connected: true, mode: 'supabase' });
+    if (!this.wsConnected && !this.realtimeChannel) this.emit('ws:status', { connected: false, mode: 'polling' });
     if (this.pollingTimer) return;
     this.pollingTimer = setInterval(() => {
       this.emit('poll:tick', { timestamp: Date.now() });
@@ -767,13 +731,21 @@ class KkeopiClient {
 
   async getSupabaseStatus() {
     const sb = await this.ensureSupabase();
+    let connected = false;
+    if (sb) {
+      try {
+        connected = !(await sb.from('products').select('id').limit(1)).error;
+      } catch {
+        // A configured client is not proof of connectivity.
+      }
+    }
     return {
       success: true,
       data: {
-        connected: !!sb,
-        url: cleanSupabaseUrl(window.KKEOPI_CONFIG?.supabaseUrl) || DEFAULT_SUPABASE_URL,
-        tablesReady: true,
-        message: 'Connected directly to Supabase from Browser',
+        connected,
+        url: cleanSupabaseUrl(window.KKEOPI_CONFIG?.supabaseUrl),
+        tablesReady: connected,
+        message: connected ? 'Supabase products reachable' : 'Supabase products unavailable',
       },
     };
   }

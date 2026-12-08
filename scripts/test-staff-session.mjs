@@ -19,7 +19,7 @@ const username = 'fixture.owner';
 const password = randomBytes(24).toString('base64url');
 Object.assign(process.env, {
   ADMIN_USER: username,
-  SUPABASE_URL: 'https://supabase.fixture.invalid',
+  SUPABASE_URL: 'https://fixture.supabase.co',
   SUPABASE_SERVICE_ROLE_KEY: 'sb_secret_fixture',
   VERCEL: '1',
 });
@@ -74,12 +74,14 @@ const credentials = { username, password };
 const missingConfig = await send(staffSession, 'POST', credentials);
 assert.equal(missingConfig.status, 503);
 assert.match(missingConfig.json.error, /not configured/);
+assert.equal(missingConfig.json.code, 'STAFF_CONFIG_MISSING');
 assert.equal(calls.length, 0);
 process.env.ADMIN_PASSWORD = password;
 limiterUnavailable = true;
 const missingLimiter = await send(staffSession, 'POST', credentials);
 assert.equal(missingLimiter.status, 503);
 assert.match(missingLimiter.json.error, /private-orders migration/);
+assert.equal(missingLimiter.json.code, 'SUPABASE_SCHEMA_MISSING');
 assert.equal(missingLimiter.headers['Set-Cookie'], undefined);
 limiterUnavailable = false;
 
