@@ -177,6 +177,7 @@
 
     /* Header Strip */
     .tracker-header-bar {
+      flex-wrap: wrap;
       display: flex;
       flex-wrap: wrap;
       align-items: flex-end;
@@ -203,6 +204,7 @@
     /* Compact Search Form */
     .lookup-form {
       display: flex;
+      flex-wrap: wrap;
       align-items: center;
       gap: 6px;
     }
@@ -578,15 +580,20 @@
     <div class="tracker-header-bar">
       <div>
         <h1 class="tracker-title">A good cup is on its way.</h1>
-        <p class="tracker-subtitle">From our espresso bar to your hands. Follow your cup here.</p>
+        <p class="tracker-subtitle">On the browser you ordered from, enter just your receipt passcode.</p>
       </div>
 
       <div class="d-flex align-items-center gap-2 flex-wrap">
         <form id="orderLookupForm" class="lookup-form">
           <div class="lookup-input-wrap">
             <i class="fa-solid fa-hashtag"></i>
-            <input type="text" id="orderSearchInput" class="lookup-input" placeholder="Paste your order code" aria-label="Order code" aria-describedby="statusMessageBanner" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="40">
+            <input type="text" id="orderSearchInput" class="lookup-input" placeholder="Receipt passcode" aria-label="Receipt passcode or older order code" aria-describedby="trackingHelp statusMessageBanner" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="32">
           </div>
+          <details id="recoveryOptions">
+            <summary>On another device?</summary>
+            <label for="lookupContact">Checkout mobile or email</label>
+            <input type="text" id="lookupContact" class="lookup-input" maxlength="254" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="trackingHelp">
+          </details>
           <button type="submit" class="btn-minimal primary">Track</button>
         </form>
 
@@ -668,7 +675,7 @@
 
         <!-- Concise Status Message Banner -->
         <div class="live-stage-note" id="statusMessageBanner" role="status" aria-live="polite">
-          <span>Enter the order code from your KKEOPI receipt to begin tracking.</span>
+          <span>Enter the passcode you chose at checkout. Older receipt codes still work.</span>
         </div>
 
         <!-- Bottom Action Strip -->
@@ -691,7 +698,7 @@
             <span>Private Tracking</span>
           </div>
 
-          <p>Find your order code on your checkout receipt, or scan its QR code. Keep both private: anyone with the code can see the order’s progress.</p>
+          <p id="trackingHelp">Your passcode isn’t case-sensitive. On another browser, add the full Philippine mobile number you used at checkout, or your checkout email if you didn’t give a valid mobile number. If you gave neither, use your private receipt link or QR code. Anyone with that link can see this order’s progress.</p>
           <a class="btn-minimal" href="products.html">Back to the menu</a>
         </div>
 

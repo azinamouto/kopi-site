@@ -1,6 +1,7 @@
 document.addEventListener('DOMContentLoaded', async () => {
   const byId = id => document.getElementById(id);
   const field = byId('orderSearchInput');
+  const contactField = byId('lookupContact');
   const main = byId('trackerMainCard');
   const banner = byId('statusMessageBanner');
   const syncLabel = byId('liveSyncTimestamp');
@@ -18,10 +19,11 @@ document.addEventListener('DOMContentLoaded', async () => {
   const codePattern = /^[A-Za-z0-9_-]{32}$/;
   const pollMs = 5000;
   let code = '';
+  let manualLookup = null;
   let order = null;
   let timer;
   let activeRequest;
-  let retryAt = 0;
+  const retryAt = { passcode: 0, link: 0 };
   let audioEnabled = true;
   let notificationsEnabled = false;
   let audio;
@@ -112,12 +114,13 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   function schedule(delay = pollMs) {
     clearTimeout(timer);
-    if (code && !document.hidden && !terminal()) timer = setTimeout(poll, delay);
+    if ((code || manualLookup) && !document.hidden && !terminal()) timer = setTimeout(poll, delay);
   }
 
   async function poll() {
-    if (!code || document.hidden || terminal() || activeRequest) return;
-    const wait = retryAt - Date.now();
+    if ((!code && !manualLookup) || document.hidden || terminal() || activeRequest) return;
+    const bucket = manualLookup ? 'passcode' : 'link';
+    const wait = retryAt[bucket] - Date.now();
     if (wait > 0) { schedule(wait); return; }
     const request = new AbortController();
     activeRequest = request;
@@ -125,14 +128,16 @@ document.addEventListener('DOMContentLoaded', async () => {
     let delay = pollMs;
     try {
       const response = await fetch('api/track-order', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code }),
-        credentials: 'omit', cache: 'no-store', referrerPolicy: 'no-referrer', signal: request.signal,
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(manualLookup || { code }),
+        credentials: manualLookup ? 'same-origin' : 'omit', cache: 'no-store', referrerPolicy: 'no-referrer', signal: request.signal,
       });
       if (activeRequest !== request) return;
       if (response.status === 404) {
         code = '';
+        manualLookup = null;
         order = null;
-        render('Not found', 'No order matches this code. Check your receipt and try again.', 'error');
+        window.history.replaceState(null, '', trackingUrl());
+        render('Not found', 'No matching receipt. Check your passcode. On another device, add your checkout contact or open your private receipt link.', 'error');
         field.setAttribute('aria-invalid', 'true');
         syncLabel.textContent = 'No active order';
         return;
@@ -140,16 +145,24 @@ document.addEventListener('DOMContentLoaded', async () => {
       if (response.status === 429) {
         const waitSeconds = Number(response.headers.get('Retry-After'));
         delay = Math.max(pollMs, (waitSeconds > 0 ? waitSeconds : 30) * 1000);
-        retryAt = Date.now() + delay;
+        retryAt[bucket] = Date.now() + delay;
         if (!order) render('Please wait', 'Too many lookups. We’ll retry automatically.', 'error');
         syncLabel.textContent = 'Too many lookups. Retrying shortly…';
         return;
       }
       if (!response.ok) throw new Error('Tracking unavailable');
-      const { data } = await response.json();
+      const { data, tracking_token: token } = await response.json();
       if (activeRequest !== request) return;
       if (![...phases, 'CANCELLED'].includes(data?.status) || !Number.isFinite(Date.parse(data.created_at))) {
         throw new Error('Tracking unavailable');
+      }
+      if (manualLookup) {
+        if (!codePattern.test(token || '')) throw new Error('Tracking unavailable');
+        code = token;
+        manualLookup = null;
+        contactField.value = '';
+        byId('recoveryOptions').open = false;
+        window.history.replaceState(null, '', trackingUrl());
       }
       const previousStatus = order?.status;
       order = data;
@@ -187,11 +200,14 @@ document.addEventListener('DOMContentLoaded', async () => {
     order = null;
     notices.replaceChildren();
     byId('copyLinkText').textContent = 'Copy Link';
-    const candidate = value.trim();
+    const candidate = value.trim().normalize('NFC');
     code = codePattern.test(candidate) ? candidate : '';
-    field.setAttribute('aria-invalid', String(Boolean(candidate && !code)));
-    if (!code) {
-      render(candidate ? 'Check the code' : 'Waiting', 'Enter the full order code from your KKEOPI receipt.', candidate ? 'error' : 'idle');
+    const contact = byId('recoveryOptions').open ? contactField.value.trim() : '';
+    manualLookup = !code && candidate.length <= 8 && /^[\p{L}\p{M}\p{N} _-]+$/u.test(candidate)
+      ? { code: candidate, ...(contact && { contact }) } : null;
+    field.setAttribute('aria-invalid', String(Boolean(candidate && !code && !manualLookup)));
+    if (!code && !manualLookup) {
+      render(candidate ? 'Check the code' : 'Waiting', 'Enter your 1–8 character passcode or the full code from an older receipt.', candidate ? 'error' : 'idle');
       syncLabel.textContent = 'No active order';
     } else {
       render('Finding order', 'Checking your order code…', 'loading');
@@ -228,8 +244,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       await navigator.clipboard.writeText(trackingUrl());
       byId('copyLinkText').textContent = 'Link copied';
     } catch {
-      field.select();
-      byId('copyLinkText').textContent = 'Copy the selected code';
+      byId('copyLinkText').textContent = 'Copy the link from the address bar';
     }
   });
   byId('orderLookupForm').addEventListener('submit', event => {
@@ -242,6 +257,10 @@ document.addEventListener('DOMContentLoaded', async () => {
   });
   setInterval(elapsed, 30000);
 
-  field.value = new URLSearchParams(window.location.hash.slice(1)).get('code') || '';
-  if (field.value) await startTracking(field.value);
+  const linkedToken = new URLSearchParams(window.location.hash.slice(1)).get('code');
+  if (linkedToken && codePattern.test(linkedToken)) {
+    await startTracking(linkedToken);
+  } else if (window.location.hash) {
+    window.history.replaceState(null, '', trackingUrl());
+  }
 });

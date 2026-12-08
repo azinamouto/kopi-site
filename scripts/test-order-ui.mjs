@@ -306,13 +306,36 @@ for (const mode of ['unsupported', 'denied', 'granted', 'constructor-fails']) {
   assert.equal(trackerHarness.get('copyTrackLinkBtn').disabled, true);
   assert.equal(trackerHarness.get('timelineProgressBar').style['--progress'], '0');
   assert.equal(trackerHarness.get('trackerMainCard').attributes['aria-busy'], 'false');
-  trackerHarness.get('orderSearchInput').value = '42';
+  trackerHarness.get('orderSearchInput').value = '123456789';
   await submit();
-  assert.notEqual(lookups.at(-1), '42');
+  assert.notEqual(lookups.at(-1), '123456789');
   nextResponse = new Response(null, { status: 429, headers: { 'Retry-After': '17' } });
   trackerHarness.get('orderSearchInput').value = pickupCode;
   await submit();
   assert.ok([...trackerHarness.timers.values()].some(timer => timer.delay === 17000));
+}
+for (const contact of ['', 'guest@example.org']) {
+  const manual = harness();
+  const urls = [];
+  const requests = [];
+  manual.context.window.history.replaceState = (_state, _title, url) => urls.push(url);
+  manual.context.fetch = async (path, options) => {
+    assert.equal(path, 'api/track-order');
+    requests.push({ body: JSON.parse(options.body), credentials: options.credentials });
+    return Response.json({ data: { status: 'PENDING', fulfillment: 'pickup', created_at: time }, tracking_token: pickupCode });
+  };
+  vm.runInContext(tracker, manual.context);
+  await manual.document.handlers.DOMContentLoaded();
+  manual.get('orderSearchInput').value = 'minji';
+  manual.get('recoveryOptions').open = Boolean(contact);
+  manual.get('lookupContact').value = contact;
+  await manual.get('orderLookupForm').handlers.submit({ preventDefault() {} });
+  await manual.nextPoll();
+  assert.deepEqual(requests, [{ body: { code: 'minji', ...(contact && { contact }) }, credentials: 'same-origin' },
+    { body: { code: pickupCode }, credentials: 'omit' }]);
+  assert.equal(manual.get('lookupContact').value, '');
+  assert.doesNotMatch(urls.join(' '), /minji|guest/i);
+  assert.equal(new URL(urls.at(-1)).hash, '#code=' + pickupCode);
 }
 const menu = harness();
 const grid = new Element();
@@ -357,4 +380,4 @@ assert.equal((await refresh()).size, 0);
 menuResponse = () => { throw new Error('offline'); };
 assert.equal(await refresh(), null);
 assert.equal(grid.children.length, 0, 'A confirmed empty menu is not repopulated with sample items');
-console.log('Passed: direct and bag checkout isolation, checkout validation, receipt code/copy/print, private tracker updates, race handling, and retry scheduling.');
+console.log('Passed: real menu client and fallback, preview-only ordering guards, checkout, receipt passcodes, private polling, old links and notifications.');
