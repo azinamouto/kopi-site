@@ -20,7 +20,7 @@
 @keyframes coffee-flow { from { transform:translateX(-100%); } to { transform:translateX(0); } }
 .coffee-footer.has-scroll-tide { padding-top:var(--tide-height); }
 .has-scroll-tide .coffee-tide { position:fixed; left:0; right:0; bottom:0; z-index:0; transform:translateY(var(--tide-dock,0px)); }
-.customer-site .home-main,.coffee-footer-content,.footer-staff-link { position:relative; z-index:1; }
+.customer-site .home-main,.coffee-footer-content { position:relative; z-index:1; }
 @media(prefers-reduced-motion:reduce) {
  .coffee-tide svg { transform:none; opacity:1; }
  .coffee-tide use { animation:none; }

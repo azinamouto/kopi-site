@@ -7,10 +7,10 @@ dist
 data
 laravel
 imported_repo
-api
 server
 server.ts
 src
+migrations
 *.sql
 seed.php
 source.text

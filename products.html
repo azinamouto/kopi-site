@@ -15,15 +15,15 @@
     <script src="config.js"></script>
     <script src="assets/kopi-client.js"></script>
     <script src="products.js" defer></script>
-  <link rel="stylesheet" href="assets/customer.css">
-  <link rel="stylesheet" href="assets/storefront-refresh.css">
-  <link rel="stylesheet" href="assets/ordering.css">
-  <script src="assets/customer.js" defer></script>
-  <link rel="stylesheet" href="assets/cafe-evolution.css">
-  <script src="assets/cafe-evolution.js" defer></script>
+    <link rel="stylesheet" href="assets/customer.css">
+    <link rel="stylesheet" href="assets/storefront-refresh.css">
+    <script src="assets/customer.js" defer></script>
+    <link rel="stylesheet" href="assets/cafe-evolution.css">
+    <script src="assets/cafe-evolution.js" defer></script>
+    <link rel="stylesheet" href="assets/ordering.css">
 </head>
 
-<body class="customer-site ordering-page clay-menu">
+<body class="customer-site ordering-page">
     <!-- Interactive Liquid Coffee Touching Surface Canvas -->
     <canvas id="coffeeRippleCanvas"></canvas>
 
@@ -34,13 +34,6 @@
     <svg class="wave" viewBox="0 0 350 1000" preserveAspectRatio="none">
         <path fill="#BB8C64" fill-opacity=".25" d="M155 0 C320 120 120 250 220 380 C330 500 100 640 220 760 C340 900 130 980 220 1000 L350 1000 L350 0 Z" />
     </svg>
-
-    <!-- Floating Food Cart Order Pill -->
-    <button class="floatingCart" id="cartTrigger" aria-label="View Food Cart Order">
-        <i class="fa-solid fa-bag-shopping"></i>
-        <span class="cart-label">Your bag</span>
-        <span id="cartCount">0</span>
-    </button>
 
     <!-- Liquid Frosted Navigation -->
     <nav class="foodcart-nav">
@@ -94,35 +87,53 @@
     </div>
 
     <main class="foodcart-container">
-        <!-- Cart Header / Kiosk Board Banner -->
+        <!-- Compact Menu Header -->
         <header class="cart-board-header">
-            <div class="stand-badge">
-                <span class="live-dot"></span> THE KKEOPI COFFEE MENU
+            <div class="header-copy-row">
+                <h1>Good days start <em>here.</em></h1>
+                <p>Your daily coffee ritual, made for pickup.</p>
             </div>
-            <h1>Good days start <em>here.</em></h1>
-            <p>Your daily coffee ritual, made just the way you like it.</p>
             <ol class="ordering-guide" aria-label="How to order">
                 <li><span>1</span> Find your favorite</li>
                 <li><span>2</span> Make it yours</li>
                 <li><span>3</span> Order &amp; pick up</li>
             </ol>
-
-            <label class="menu-search"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i><input type="search" id="menuSearch" placeholder="Find your next favorite..." aria-label="Search menu"><span>brewed for you &#9825;</span></label>
-            <p id="menuResults" class="menu-results" role="status">Loading menu…</p>
-            <!-- Minimal Category Switcher Filter -->
-            <div class="category-filters">
-                <button class="filter-chip active" data-filter="all">All items</button>
-                <button class="filter-chip" data-filter="signature"><i class="fa-solid fa-mug-hot"></i> Espresso & Lattes</button>
-                <button class="filter-chip" data-filter="non-coffee"><i class="fa-solid fa-leaf"></i> Refreshers & Tea</button>
-                <button class="filter-chip" data-filter="pastries"><i class="fa-solid fa-bread-slice"></i> Bakery Pastries</button>
-            </div>
         </header>
+
+        <!-- Sticky Search, Category Filters & Bag Toolbar -->
+        <div class="menu-toolbar" role="region" aria-label="Menu search, filters, and bag">
+            <div class="toolbar-top-row">
+                <label class="menu-search">
+                    <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+                    <input type="search" id="menuSearch" placeholder="Search drinks &amp; pastries..." aria-label="Search menu">
+                    <button type="button" class="search-clear-btn" id="clearSearchBtn" aria-label="Clear search" hidden>
+                        <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+                    </button>
+                </label>
+
+                <button type="button" class="floatingCart bag-toolbar-btn" id="cartTrigger" aria-label="Review bag, 0 items, 0 pesos">
+                    <span class="bag-icon" aria-hidden="true"><i class="fa-solid fa-bag-shopping"></i></span>
+                    <span class="bag-copy"><span class="bag-title">Bag</span><span class="bag-total">&#8369;0</span></span>
+                    <span id="cartCount" aria-hidden="true">0</span>
+                </button>
+                <button type="button" class="favorites-trigger" id="favoritesTrigger" aria-label="View favorites"><i class="fa-regular fa-heart" aria-hidden="true"></i> Favorites <span id="bagFavoriteCount" hidden></span></button>
+            </div>
+
+            <div class="category-filters" role="group" aria-label="Filter by category">
+                <button type="button" class="filter-chip active" data-filter="all">All items</button>
+                <button type="button" class="filter-chip" data-filter="signature"><i class="fa-solid fa-mug-hot" aria-hidden="true"></i> Espresso &amp; Lattes</button>
+                <button type="button" class="filter-chip" data-filter="non-coffee"><i class="fa-solid fa-leaf" aria-hidden="true"></i> Refreshers &amp; Tea</button>
+                <button type="button" class="filter-chip" data-filter="pastries"><i class="fa-solid fa-bread-slice" aria-hidden="true"></i> Bakery Pastries</button>
+            </div>
+        </div>
+
+        <p id="menuResults" class="menu-results" role="status">Loading menu…</p>
 
         <div class="menu-empty" id="menuEmpty" hidden>
             <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
-            <h2>No favorites found just yet</h2>
-            <p>Try a different name or explore the full menu.</p>
-            <button id="resetMenu" class="browse-menu-btn">Show all items</button>
+            <h2 id="menuEmptyTitle">No menu items match your search</h2>
+            <p id="menuEmptyDesc">Try a different keyword or browse all drinks and pastries.</p>
+            <button type="button" id="resetMenu" class="browse-menu-btn">Show all items</button>
         </div>
 
         <div class="menu-empty" id="menuError" hidden>
@@ -135,64 +146,34 @@
             <article class="cart-card productCard">
                 <div class="cart-img-wrap">
                     <div class="product-portrait"><img alt="" loading="lazy"></div>
-                    <button class="heart" aria-label="Favorite" aria-pressed="false"><i class="fa-regular fa-heart"></i></button>
+                    <button type="button" class="heart" aria-label="Save to favorites" aria-pressed="false"><i class="fa-regular fa-heart" aria-hidden="true"></i></button>
                     <span class="tag-badge" hidden></span>
                 </div>
                 <div class="cart-content">
                     <div class="cart-info">
                         <div class="name-row">
-                            <h2></h2>
+                            <div class="product-name-group">
+                                <h2></h2>
+                                <span class="product-name-ko" lang="ko"></span>
+                            </div>
                             <span class="price-tag"></span>
                         </div>
                         <p class="desc"></p>
                     </div>
 
-                    <details class="quick-custom-preview"><summary>Make it yours <span>Size & preferences</span></summary>
-                        <div class="chip-row">
-                            <span class="chip-label">Size</span>
-                            <div class="chips size-chips">
-                                <button class="chip active" data-size="Regular" data-extra="0">Reg</button>
-                                <button class="chip" data-size="Large" data-extra="20">L (+₱20)</button>
-                                <button class="chip" data-size="Extra Large" data-extra="35">XL (+₱35)</button>
-                            </div>
-                        </div>
-                        <div class="chip-row">
-                            <span class="chip-label">Sugar</span>
-                            <div class="chips sugar-chips">
-                                <button class="chip" data-sugar="0%">0%</button>
-                                <button class="chip active" data-sugar="50%">50%</button>
-                                <button class="chip" data-sugar="100%">100%</button>
-                            </div>
-                        </div>
-                    </details>
-
                     <div class="cart-actions">
-                        <button class="customize-trigger-btn" title="Open Customizer" aria-label="Customize item">
-                            <i class="fa-solid fa-sliders"></i>
+                        <button type="button" class="customize-trigger-btn" aria-label="Customize size and preferences">
+                            <i class="fa-solid fa-sliders" aria-hidden="true"></i>
+                            <span>Customize</span>
                         </button>
-                        <div class="quantity">
-                            <button class="minus" aria-label="Decrease quantity"><i class="fa-solid fa-minus"></i></button>
-                            <span>1</span>
-                            <button class="plus" aria-label="Increase quantity"><i class="fa-solid fa-plus"></i></button>
-                        </div>
-                        <button class="cart add-btn liquid-sheen">
-                            <i class="fa-solid fa-plus" aria-hidden="true"></i> Add to Cart
+                        <button type="button" class="cart add-btn">
+                            <i class="fa-solid fa-plus" aria-hidden="true"></i>
+                            <span>Add to Bag</span>
                         </button>
-                        <button class="buy-now-btn liquid-sheen">
-                            <i class="fa-solid fa-bolt"></i> Buy Now
-                        </button>
+                        <button type="button" class="buy-now-btn"><i class="fa-solid fa-bolt" aria-hidden="true"></i> Buy Now</button>
                     </div>
                 </div>
             </article>
-        </template>
-        <template id="pastryOptionsTemplate">
-            <div class="chip-row">
-                <span class="chip-label">Serve</span>
-                <div class="chips sugar-chips">
-                    <button class="chip active" data-sugar="Warm Toasted">Warm Toast</button>
-                    <button class="chip" data-sugar="Room Temp">Room Temp</button>
-                </div>
-            </div>
         </template>
     </main>
 
@@ -200,13 +181,14 @@
          FLEXIBLE ITEM CUSTOMIZER MODAL (For both Menu & Cart Editing)
     ============================================================ -->
     <div class="customizer-modal-backdrop" id="customizerBackdrop"></div>
-    <div class="customizer-modal" id="customizerModal" role="dialog" aria-modal="true" aria-labelledby="customizerTitle">
+    <div class="customizer-modal" id="customizerModal" role="dialog" aria-modal="true" aria-labelledby="customizerItemTitle">
+        <div class="sheet-drag-handle" aria-hidden="true"></div>
         <div class="customizer-header">
             <div class="customizer-header-info">
-                <span class="customizer-tag">[ SLOW-BAR CUSTOMIZER ]</span>
+                <span class="customizer-tag">MAKE IT YOURS</span>
                 <h2 id="customizerItemTitle">Caramel Macchiato</h2>
             </div>
-            <button class="customizer-close-btn" id="customizerCloseBtn" aria-label="Close Customizer">&times;</button>
+            <button type="button" class="customizer-close-btn" id="customizerCloseBtn" aria-label="Close Customizer">&times;</button>
         </div>
 
         <div class="customizer-body">
@@ -369,43 +351,47 @@
         </div>
     </div>
 
-    <!-- ============================================================
-         MINIMAL FOOD CART PAYMENT & CHECKOUT MODAL
-    ============================================================ -->
+    <div class="bag-backdrop" id="bagBackdrop"></div>
+    <aside class="bag-panel" id="bagPanel" role="dialog" aria-modal="true" aria-labelledby="bagHeading">
+        <div class="modal-header"><div class="modal-title-group"><span class="modal-tag">YOUR SELECTIONS</span><h2 id="bagHeading">Shopping Bag <span id="modalItemCount">0</span></h2></div><button type="button" class="modal-close-btn" id="bagCloseBtn" aria-label="Close bag">&times;</button></div>
+        <div class="bag-panel-body"><div class="section-title-row"><h3>Items</h3><button type="button" class="clear-cart-link" id="clearCartBtn">Clear all</button></div><div class="cart-items-list" id="cartItemsList"></div></div>
+        <div class="bag-panel-footer"><div class="summary-line"><span>Subtotal</span><strong id="bagSubtotal">₱0</strong></div><div class="summary-line"><span>Packaging</span><span>Free</span></div><button type="button" class="confirm-pay-btn" id="bagCheckoutBtn">Proceed to Checkout</button><button type="button" class="continue-shopping" id="bagContinueBtn">Continue Shopping</button></div>
+    </aside>
+    <div class="bag-backdrop" id="favoritesBackdrop"></div>
+    <aside class="bag-panel" id="favoritesPanel" role="dialog" aria-modal="true" aria-labelledby="bagFavoritesTitle"><div class="modal-header"><h2 id="bagFavoritesTitle">Favorites (<span id="favoriteCount">0</span>)</h2><button type="button" class="modal-close-btn" id="favoritesCloseBtn" aria-label="Close favorites">&times;</button></div><div class="bag-panel-body"><p class="checkout-hint">Saved on this device for your next order.</p><div id="favoriteItemsList" class="favorite-items-list"></div></div></aside>
+
+    <!-- Checkout and receipt -->
     <div class="checkout-modal-backdrop" id="checkoutBackdrop"></div>
     <div class="checkout-modal" id="checkoutModal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
-        <!-- View 1: Cart & Checkout Form -->
+        <!-- View 1: Checkout Form -->
         <div class="checkout-view" id="checkoutFormView">
             <div class="modal-header">
                 <div class="modal-title-group">
                     <span class="modal-tag">ONE MORE STEP TO YOUR COFFEE</span>
-                    <h2 id="modalTitle">Review your order</h2>
+                    <h2 id="modalTitle" tabindex="-1">Checkout</h2>
+                    <p class="checkout-intro">Your order is almost ready. Choose how you’ll receive it, add your details, then review the total.</p>
                 </div>
                 <button class="modal-close-btn" id="modalCloseBtn" aria-label="Close Checkout">&times;</button>
             </div>
 
             <div class="modal-body">
-                <!-- Cart Items Section -->
-                <div class="modal-section">
-                    <div class="section-title-row">
-                        <h3>Selected Items (<span id="modalItemCount">0</span>)</h3>
-                        <button class="clear-cart-link" id="clearCartBtn">Clear all</button>
-                    </div>
-                    
-                    <div class="cart-items-list" id="cartItemsList">
-                        <!-- Dynamic Cart Item Cards rendered via JS -->
-                        <div class="empty-cart-state" id="emptyCartState">
-                            <div class="empty-cart-icon"><i class="fa-solid fa-mug-saucer"></i></div>
-                            <p class="empty-title">Your food cart is empty</p>
-                            <p class="empty-sub">Choose any delicious brew or fresh pastry to get started.</p>
-                        </div>
-                    </div>
-                </div>
+                <div class="checkout-columns"><div class="checkout-details">
 
                 <!-- Pickup / Dining Preference -->
                 <div class="modal-section" id="checkoutOptionsSection">
-                    <h3>Pickup Style</h3>
-                    <div class="dining-options">
+                    <h3 id="fulfillmentLabel">How would you like your order?</h3>
+                    <div class="dining-options" role="radiogroup" aria-labelledby="fulfillmentLabel">
+                        <label class="option-pill active">
+                            <input type="radio" name="fulfillment" value="pickup" checked>
+                            <span><i class="fa-solid fa-bag-shopping" aria-hidden="true"></i> Pickup</span>
+                        </label>
+                        <label class="option-pill">
+                            <input type="radio" name="fulfillment" value="delivery">
+                            <span><i class="fa-solid fa-motorcycle" aria-hidden="true"></i> Delivery</span>
+                        </label>
+                    </div>
+                    <h4 class="option-group-heading" id="servingLabel">Serving preference</h4>
+                    <div class="dining-options" id="pickupStyleOptions" role="radiogroup" aria-labelledby="servingLabel">
                         <label class="option-pill active">
                             <input type="radio" name="pickupStyle" value="To-Go Cup & Bag" checked>
                             <span><i class="fa-solid fa-bag-shopping"></i> To-Go / Takeaway</span>
@@ -415,6 +401,51 @@
                             <span><i class="fa-solid fa-mug-hot"></i> Dine-In Bench Cup</span>
                         </label>
                     </div>
+                    <section class="delivery-address-card" id="deliveryAddressCard" aria-labelledby="deliveryAddressHeading" hidden>
+                        <h4 id="deliveryAddressHeading">Delivery address</h4>
+                        <div id="deliveryAddressFields">
+                            <div class="form-grid">
+                                <div class="input-field">
+                                    <label for="deliveryName">Full name *</label>
+                                    <input id="deliveryName" maxlength="120" autocomplete="shipping name" aria-required="true" aria-describedby="deliveryNameError">
+                                    <span class="field-error" id="deliveryNameError" hidden></span>
+                                </div>
+                                <div class="input-field">
+                                    <label for="deliveryMobile">Mobile number *</label>
+                                    <input type="tel" id="deliveryMobile" maxlength="24" placeholder="09171234567 or +639171234567" autocomplete="shipping tel" aria-required="true" aria-describedby="deliveryMobileError">
+                                    <span class="field-error" id="deliveryMobileError" hidden></span>
+                                </div>
+                                <div class="input-field full-width">
+                                    <label for="deliveryStreet">House/unit and street *</label>
+                                    <input id="deliveryStreet" maxlength="200" autocomplete="shipping address-line1" aria-required="true" aria-describedby="deliveryStreetError">
+                                    <span class="field-error" id="deliveryStreetError" hidden></span>
+                                </div>
+                                <div class="input-field">
+                                    <label for="deliveryBarangay">Barangay *</label>
+                                    <input id="deliveryBarangay" maxlength="100" autocomplete="shipping address-level3" aria-required="true" aria-describedby="deliveryBarangayError">
+                                    <span class="field-error" id="deliveryBarangayError" hidden></span>
+                                </div>
+                                <div class="input-field">
+                                    <label for="deliveryCity">City *</label>
+                                    <input id="deliveryCity" maxlength="100" autocomplete="shipping address-level2" aria-required="true" aria-describedby="deliveryCityError">
+                                    <span class="field-error" id="deliveryCityError" hidden></span>
+                                </div>
+                                <div class="input-field full-width">
+                                    <label for="deliveryLandmark">Landmark (optional)</label>
+                                    <input id="deliveryLandmark" maxlength="200" placeholder="e.g. Beside the barangay hall">
+                                </div>
+                                <div class="input-field full-width">
+                                    <label for="deliveryRiderNotes">Rider notes (optional)</label>
+                                    <textarea id="deliveryRiderNotes" maxlength="300" rows="2" placeholder="e.g. Please call when you arrive"></textarea>
+                                </div>
+                            </div>
+                            <button type="button" class="continue-shopping" id="saveDeliveryAddress">Save address</button>
+                        </div>
+                        <div id="deliveryAddressSummary" hidden>
+                            <p id="deliveryAddressText"></p>
+                            <button type="button" class="continue-shopping" id="editDeliveryAddress">Edit</button>
+                        </div>
+                    </section>
                 </div>
 
                 <!-- Customer Info -->
@@ -424,12 +455,12 @@
                     </div>
 
                     <div class="form-grid">
-                        <div class="input-field full-width">
+                        <div class="input-field full-width" id="pickupNameField">
                             <label for="custName">Name for your order *</label>
-                            <input type="text" id="custName" placeholder="Enter your name (e.g. Min-ji or Alex)" autocomplete="name" required>
+                            <input type="text" id="custName" placeholder="Enter your name (e.g. Min-ji or Alex)" autocomplete="name" maxlength="120" required>
                             <span class="field-error" id="nameError" hidden>Please enter the name we should call at pickup.</span>
                         </div>
-                        <div class="input-field">
+                        <div class="input-field" id="pickupPhoneField">
                             <label for="custPhone">Mobile number (optional)</label>
                             <input type="tel" id="custPhone" placeholder="09XXXXXXXXX (optional)" autocomplete="tel" inputmode="numeric" pattern="[0-9]{0,12}" maxlength="12" aria-describedby="phoneHint phoneError">
                             <small id="phoneHint">Digits only, up to 12 characters.</small>
@@ -452,7 +483,7 @@
 </div>
                         <div class="input-field full-width">
                             <label for="baristaNote">Barista Note / Request (Optional)</label>
-                            <input type="text" id="baristaNote" placeholder="e.g. Less ice on drink 1, warm pastry first">
+                            <input type="text" id="baristaNote" maxlength="300" placeholder="e.g. Less ice on drink 1, warm pastry first">
                         </div>
                     </div>
                 </div>
@@ -460,37 +491,43 @@
                 <!-- Payment Method -->
                 <div class="modal-section" id="paymentMethodSection">
                     <h3>Payment Method</h3>
-                    <p class="checkout-hint">Pay when you pick up. Choose your preferred payment method below.</p>
+                    <p class="checkout-hint" id="paymentTiming">Choose how you’d like to pay at pickup.</p>
                     <div class="payment-methods-grid">
                         <label class="payment-pill active" data-method="GCash / Maya">
                             <input type="radio" name="paymentMethod" value="GCash / Maya" checked>
                             <div class="pay-icon"><i class="fa-solid fa-mobile-screen-button"></i></div>
                             <div class="pay-text">
                                 <span class="pay-name">GCash / Maya</span>
-                                <span class="pay-desc">Tap to view the GCash QR code</span>
+                                <span class="pay-desc">Pay with GCash or Maya after placing your order</span>
                             </div>
                         </label>
 
-                        <label class="payment-pill" data-method="Cash on Pickup">
-                            <input type="radio" name="paymentMethod" value="Cash on Pickup">
+                        <label class="payment-pill" data-method="Cash">
+                            <input type="radio" name="paymentMethod" value="Cash">
                             <div class="pay-icon"><i class="fa-solid fa-money-bill-wave"></i></div>
                             <div class="pay-text">
-                                <span class="pay-name">Cash on Pick-up</span>
-                                <span class="pay-desc">Pay at Food Cart Counter</span>
+                                <span class="pay-name">Cash</span>
+                                <span class="pay-desc" id="cashTiming">Pay at the food cart counter</span>
                             </div>
                         </label>
 
                         <label class="payment-pill" data-method="Card / Apple Pay">
                             <input type="radio" name="paymentMethod" value="Card / Apple Pay">
-                            <div class="pay-icon"><i class="fa-solid fa-credit-card"></i></div>
-                            <div class="pay-text">
-                                <span class="pay-name">Card / Apple Pay</span>
-                                <span class="pay-desc">Arrange payment at pickup</span>
-                            </div>
+                            <div class="pay-icon"><i class="fa-solid fa-credit-card" aria-hidden="true"></i></div>
+                            <div class="pay-text"><span class="pay-name">Card / Apple Pay</span><span class="pay-desc" id="cardTiming">Pay when you receive your order</span></div>
                         </label>
-                    </div>
-                </div>
 
+                    </div>
+                    <div class="payment-instructions" id="paymentInstructions" aria-live="polite">
+                        <p id="paymentInstructionText">Pay with GCash or Maya when you receive your order. Placing an order does not confirm payment.</p>
+                        <button type="button" class="payment-qr-link" id="showGcashQrBtn"><i class="fa-solid fa-qrcode" aria-hidden="true"></i> View GCash QR instructions</button>
+                        <div class="digital-payment-switch" id="digitalPaymentChoice" role="radiogroup" aria-label="Card payment type" hidden>
+                            <label><input type="radio" name="digitalPaymentType" value="card" checked> Card</label>
+                            <label><input type="radio" name="digitalPaymentType" value="apple"> <i class="fa-brands fa-apple-pay" aria-hidden="true"></i> Apple Pay</label>
+                        </div>
+                    </div>
+
+                </div></div><aside class="checkout-summary" aria-label="Order summary"><h3>Your order</h3><div id="checkoutItemsList"></div>
                 <!-- Price Summary -->
                 <div class="modal-section price-summary-section" id="priceSummarySection">
                     <div class="summary-line">
@@ -505,12 +542,13 @@
                         <span>Total Due</span>
                         <span class="total-price" id="summaryTotal">₱0</span>
                     </div>
-                </div>
+                </div></aside></div>
             </div>
 
             <!-- Modal Footer with Animated Pay Button -->
             <div class="modal-footer">
                 <button class="continue-shopping" id="continueShoppingBtn">Continue browsing</button>
+                <p class="checkout-error" id="checkoutError" role="alert" tabindex="-1" hidden></p>
                 <button class="confirm-pay-btn liquid-sheen" id="confirmPayBtn">
                     <span class="btn-text"><i class="fa-solid fa-lock"></i> Place order &middot; <span id="payBtnAmount">₱0</span></span>
                     <span class="btn-brewing-loader">
@@ -530,7 +568,8 @@
                     <div class="live-brew-badge">
                         <span class="live-dot pulse"></span> ORDER RECEIVED
                     </div>
-                    <span class="order-ticket-id" id="receiptTicketId">#KK-8291</span>
+                    <span class="receipt-code-label">Order code</span>
+                    <code class="order-ticket-id" id="receiptTicketId"></code>
                 </div>
 
                 <div class="receipt-main">
@@ -543,39 +582,23 @@
                         </div>
                     </div>
 
-                    <h2 class="receipt-headline">Order Placed Successfully!</h2>
+                    <h2 class="receipt-headline" id="receiptHeading" tabindex="-1">Your order is in!</h2>
                     <p class="receipt-sub">Thank you, <strong id="receiptCustName">Coffee Lover</strong>! Your order has been sent to the team. Follow its progress with the live tracker.</p>
 
                     <!-- Estimated Pickup Box -->
                     <div class="pickup-estimate-box">
                         <div class="estimate-item">
-                            <span class="est-label">Est. Ready Time</span>
-                            <span class="est-value">~4 – 6 mins</span>
+                            <span class="est-label">Status at checkout</span>
+                            <span class="est-value">Received</span>
                         </div>
                         <div class="est-divider"></div>
                         <div class="estimate-item">
                             <span class="est-label">Order Type</span>
-                            <span class="est-value" id="receiptOrderType">To-Go</span>
+                            <span class="est-value" id="receiptOrderType"></span>
                         </div>
                     </div>
 
-                    <!-- Live Progress Bar -->
-                    <div class="order-tracker">
-                        <div class="tracker-step done">
-                            <div class="step-circle"><i class="fa-solid fa-check"></i></div>
-                            <span>Received</span>
-                        </div>
-                        <div class="tracker-line active"></div>
-                        <div class="tracker-step active">
-                            <div class="step-circle"><i class="fa-solid fa-fire-burner"></i></div>
-                            <span>Brewing</span>
-                        </div>
-                        <div class="tracker-line"></div>
-                        <div class="tracker-step">
-                            <div class="step-circle"><i class="fa-solid fa-box"></i></div>
-                            <span>Ready</span>
-                        </div>
-                    </div>
+
 
                     <!-- Itemized Order Breakdown -->
                     <div class="receipt-details">
@@ -596,21 +619,16 @@
                         </div>
                     </div>
 
-                    <!-- Simulated Claim Barcode / QR -->
-                    <div class="receipt-barcode-box">
-                        <div class="barcode-lines">
-                            <span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span>
-                        </div>
-                        <span class="barcode-sub">Show this receipt or ticket number at food cart counter</span>
-                    </div>
-
                     <!-- Actions -->
                     <div class="receipt-actions">
-                        <a href="order-status.html" class="receipt-btn primary" id="trackOrderLiveBtn" style="background: linear-gradient(135deg, #10B981, #059669); color: white; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 8px;">
+                        <a href="order-status.html" class="receipt-btn primary" id="trackOrderLiveBtn" rel="noreferrer">
                             <i class="fa-solid fa-bolt"></i> Track Order Live
                         </a>
-                        <button class="receipt-btn secondary" id="downloadReceiptBtn">
-                            <i class="fa-solid fa-download"></i> Save Receipt
+                        <button type="button" class="receipt-btn secondary" id="copyOrderCodeBtn">
+                            <i class="fa-regular fa-copy" aria-hidden="true"></i> Copy code
+                        </button>
+                        <button type="button" class="receipt-btn secondary" id="printReceiptBtn">
+                            <i class="fa-solid fa-print" aria-hidden="true"></i> Print / Save PDF
                         </button>
                         <button class="receipt-btn secondary" id="newOrderBtn">
                             <i class="fa-solid fa-mug-hot"></i> Order Another Cup
@@ -624,7 +642,7 @@
     <dialog class="gcash-qr-dialog" id="gcashQrDialog" aria-labelledby="gcashQrTitle" aria-describedby="gcashQrHint">
         <button type="button" class="gcash-qr-close" id="gcashQrClose" aria-label="Close GCash QR code" autofocus>&times;</button>
         <h2 id="gcashQrTitle">Pay with GCash</h2>
-        <p id="gcashQrHint">Scan this QR code using your GCash app.</p>
+        <p id="gcashQrHint">GCash payment instructions for your order. Staff will confirm payment when you receive it; placing an order does not verify payment.</p>
         <img src="assets/images/gcash.jpg" alt="GCash payment QR code" class="gcash-qr-image">
         <button type="button" class="gcash-qr-done" id="gcashQrDone">Back to checkout</button>
     </dialog>

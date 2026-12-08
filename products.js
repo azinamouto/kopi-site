@@ -16,7 +16,22 @@ document.addEventListener("DOMContentLoaded", () => {
 /* ==========================================================================
    GLOBAL CART STATE
    ========================================================================== */
-let cartItems = [];
+const cartStorageKey = 'kkeopi-bag-v1';
+let cartItems = (() => {
+    try {
+        const saved = JSON.parse(localStorage.getItem(cartStorageKey) || '[]');
+        return Array.isArray(saved) ? saved.filter(item => item && typeof item.productId === 'string' && Number.isFinite(item.unitPrice) && Number.isInteger(item.qty) && item.qty > 0) : [];
+    } catch { return []; }
+})();
+let checkoutItems = null; // A direct purchase never mutates the shopping bag.
+let checkoutSource = 'bag';
+const favoriteStorageKey = "kkeopi-favorites-v1";
+const favoriteIds = new Set((() => {
+    try {
+        const saved = JSON.parse(localStorage.getItem(favoriteStorageKey) || "[]");
+        return Array.isArray(saved) ? saved.filter(id => typeof id === "string") : [];
+    } catch { return []; }
+})());
 let menuProducts = null;
 let menuState = 'loading';
 let refreshMenu;
@@ -181,9 +196,14 @@ function initMobileNavigation() {
 function initCategoryFilters() {
     const filters = document.querySelectorAll('.category-filters .filter-chip');
     const search = document.getElementById('menuSearch');
+    const clearSearchBtn = document.getElementById('clearSearchBtn');
+    const emptyTitle = document.getElementById('menuEmptyTitle');
+    const emptyDesc = document.getElementById('menuEmptyDesc');
     const apply = () => {
         const category = document.querySelector('.filter-chip.active')?.dataset.filter || 'all';
-        const query = search?.value.trim().toLowerCase() || '';
+        const rawQuery = search?.value.trim() || '';
+        const query = rawQuery.toLowerCase();
+        if (clearSearchBtn) clearSearchBtn.hidden = rawQuery.length === 0;
         let count = 0;
         document.querySelectorAll('.products-grid .cart-card').forEach(card => {
             const visible = (category === 'all' || card.dataset.category === category) &&
@@ -197,15 +217,30 @@ function initCategoryFilters() {
         if (status) status.textContent = menuState === 'loading' ? 'Loading menu…'
             : menuState === 'error' ? (menuProducts ? 'Showing the last loaded menu.' : 'Could not load the menu.')
             : emptyCatalog ? 'No menu items are listed yet.'
-            : `${count} ${count === 1 ? 'item' : 'items'}${query ? ` matching “${search.value.trim()}”` : ' to choose from'}`;
+            : `${count} ${count === 1 ? 'item' : 'items'}${rawQuery ? ` matching “${rawQuery}”` : ' available'}`;
         const empty = document.getElementById('menuEmpty');
-        if (empty) empty.hidden = menuState !== 'ready' || emptyCatalog || count !== 0;
+        if (empty) {
+            empty.hidden = menuState !== 'ready' || emptyCatalog || count !== 0;
+            if (!empty.hidden && emptyTitle && emptyDesc) {
+                emptyTitle.textContent = rawQuery
+                    ? `No items matched “${rawQuery}”`
+                    : 'No items in this category yet';
+                emptyDesc.textContent = rawQuery
+                    ? 'Try a different keyword or show all drinks and pastries.'
+                    : 'Switch categories or show all items to explore the menu.';
+            }
+        }
     };
     filters.forEach(chip => chip.addEventListener('click', () => {
         filters.forEach(c => c.classList.toggle('active', c === chip));
         apply();
     }));
     search?.addEventListener('input', apply);
+    clearSearchBtn?.addEventListener('click', () => {
+        if (search) search.value = '';
+        apply();
+        search?.focus();
+    });
     document.getElementById('resetMenu')?.addEventListener('click', () => {
         if (search) search.value = '';
         filters.forEach(chip => chip.classList.toggle('active', chip.dataset.filter === 'all'));
@@ -260,6 +295,11 @@ function initCustomizerModalSystem() {
 
     if (closeBtn) closeBtn.addEventListener("click", closeCustomizer);
     if (backdrop) backdrop.addEventListener("click", closeCustomizer);
+    document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape" && modal && modal.classList.contains("open")) {
+            closeCustomizer();
+        }
+    });
 
     // Quantity handlers in customizer
     if (minusBtn && plusBtn && qtySpan) {
@@ -339,19 +379,29 @@ function initCustomizerModalSystem() {
     // Save / Add Button in Customizer
     if (saveBtn) {
         saveBtn.addEventListener("click", () => {
-            saveCustomizerState();
-            closeCustomizer();
+            if (saveCustomizerState()) closeCustomizer();
         });
     }
 
-    // Wire Card "Customize" Trigger Buttons
+    // Wire Card "Customize" Trigger Buttons & Photo/Title Clicks
     document.querySelector(".products-grid")?.addEventListener("click", event => {
-        const button = event.target.closest(".customize-trigger-btn");
-        if (button && !button.disabled) openCustomizerForCard(button.closest(".cart-card"));
+        const customizeBtn = event.target.closest(".customize-trigger-btn");
+        if (customizeBtn && !customizeBtn.disabled) {
+            openCustomizerForCard(customizeBtn.closest(".cart-card"));
+            return;
+        }
+        if (event.target.closest("button")) return;
+        const previewTarget = event.target.closest(".cart-img-wrap, .name-row h2");
+        if (previewTarget) {
+            const card = previewTarget.closest(".cart-card");
+            if (card && !card.classList.contains("is-sold-out")) {
+                openCustomizerForCard(card);
+            }
+        }
     });
 }
 
-function openCustomizerForCard(card) {
+function openCustomizerForCard(card, mode = "add") {
     const title = card.getAttribute("data-title") || card.querySelector("h2")?.textContent || "Drink";
     const productId = card.dataset.productId;
     const basePrice = Number(card.dataset.basePrice);
@@ -365,13 +415,16 @@ function openCustomizerForCard(card) {
     const sizeVal = activeSize ? (activeSize.getAttribute("data-size") || activeSize.textContent.split(" ")[0]) : "Regular";
     const sizeExtra = activeSize ? parseInt(activeSize.getAttribute("data-extra") || "0", 10) : 0;
 
+    const isPastry = category === "pastries" || type === "pastry";
     const activeSugar = card.querySelector(".sugar-chips .chip.active");
-    const sugarVal = activeSugar ? (activeSugar.getAttribute("data-sugar") || activeSugar.textContent) : "50%";
+    const sugarVal = activeSugar
+        ? (activeSugar.getAttribute("data-sugar") || activeSugar.textContent)
+        : (isPastry ? "Warm Toasted" : "50%");
 
     const cardQty = parseInt(card.querySelector(".quantity span")?.textContent || "1", 10);
 
     activeCustomizerState = {
-        mode: "add",
+        mode,
         cartIndex: -1,
         productId,
         basePrice,
@@ -384,9 +437,9 @@ function openCustomizerForCard(card) {
         sizeExtra: sizeExtra,
         milk: "Whole Milk",
         milkExtra: 0,
-        sugar: sugarVal,
+        sugar: isPastry ? "50%" : sugarVal,
         ice: "Regular Ice",
-        serve: category === "pastries" ? sugarVal : "Warm Toasted",
+        serve: isPastry ? sugarVal : "Warm Toasted",
         addons: [],
         note: "",
         qty: cardQty
@@ -515,9 +568,11 @@ function updateCustomizerLivePrice() {
     if (livePriceEl) livePriceEl.textContent = `₱${unitPrice}`;
     if (saveBtnText) {
         if (activeCustomizerState.mode === "edit") {
-            saveBtnText.textContent = `Update Item in Cart — ₱${totalPrice}`;
+            saveBtnText.textContent = `Update Item in Bag — ₱${totalPrice}`;
+        } else if (activeCustomizerState.mode === "buy") {
+            saveBtnText.textContent = `Continue to Checkout — ₱${totalPrice}`;
         } else {
-            saveBtnText.textContent = `Add to Food Cart — ₱${totalPrice}`;
+            saveBtnText.textContent = `Add to Bag — ₱${totalPrice}`;
         }
     }
 }
@@ -533,12 +588,12 @@ function saveCustomizerState() {
     const product = menuProducts?.get(activeCustomizerState.productId);
     if (product?.is_available !== true) {
         showToast("This item is no longer available.");
-        return;
+        return false;
     }
     if (Number(product.price) !== activeCustomizerState.basePrice ||
         normalizeMenuCategory(product.category) !== activeCustomizerState.category) {
         showToast("This item changed. Reopen it from the menu for the current options.");
-        return;
+        return false;
     }
     const isPastry = activeCustomizerState.category === "pastries" || activeCustomizerState.type === "pastry";
     let addonsTotal = activeCustomizerState.addons.reduce((sum, a) => sum + a.price, 0);
@@ -586,9 +641,15 @@ function saveCustomizerState() {
         qty: activeCustomizerState.qty
     };
 
+    if (activeCustomizerState.mode === "buy") {
+        checkoutItems = [cartItem];
+        checkoutSource = 'direct';
+        openCheckoutModal();
+        return true;
+    }
     if (activeCustomizerState.mode === "edit" && activeCustomizerState.cartIndex >= 0) {
         cartItems[activeCustomizerState.cartIndex] = cartItem;
-        showToast(`Updated ${cartItem.title} in cart!`);
+        showToast(`Updated ${cartItem.title} in bag!`);
     } else {
         const existing = cartItems.find(i => i.id === cartItem.id);
         if (existing) {
@@ -596,30 +657,188 @@ function saveCustomizerState() {
         } else {
             cartItems.push(cartItem);
         }
-        showToast(`Added ${cartItem.qty}× ${cartItem.title} to cart!`);
-        bounceCart();
+        showToast(`Added ${cartItem.qty}× ${cartItem.title} to bag!`);
     }
 
     updateCartBadge();
+    bounceCart();
     renderCartModal();
+    return true;
 }
 
 /* ==========================================================================
    7. CHECKOUT & CART MODAL SYSTEM
    ========================================================================== */
+function initDeliveryAddress() {
+    const byId = id => document.getElementById(id);
+    const fields = {
+        full_name: ["deliveryName", "Enter the recipient’s full name."],
+        mobile: ["deliveryMobile", "Enter a Philippine mobile number (09171234567 or +639171234567)."],
+        street: ["deliveryStreet", "Enter your house/unit number and street."],
+        barangay: ["deliveryBarangay", "Enter your barangay."],
+        city: ["deliveryCity", "Enter your city."],
+        landmark: ["deliveryLandmark"],
+        rider_notes: ["deliveryRiderNotes"],
+    };
+    const editor = byId("deliveryAddressFields");
+    const summary = byId("deliveryAddressSummary");
+    let savedAddress = null;
+
+    function setError(input, message) {
+        const feedback = byId(`${input.id}Error`);
+        feedback.hidden = !message;
+        feedback.textContent = message;
+        input.setAttribute("aria-invalid", String(Boolean(message)));
+    }
+
+    function save() {
+        if (editor.hidden) return savedAddress;
+        const address = {};
+        let firstError;
+        for (const [key, [id, message]] of Object.entries(fields)) {
+            const input = byId(id);
+            let value = input.value.trim();
+            let invalid = !value && Boolean(message);
+            if (key === "mobile") {
+                value = value.replace(/[\s()-]/g, "");
+                invalid = !/^(?:\+?63|0)9\d{9}$/.test(value);
+                if (!invalid) value = `+63${value.slice(-10)}`;
+            }
+            if (message) setError(input, invalid ? message : "");
+            if (invalid && !firstError) firstError = input;
+            address[key] = value;
+        }
+        if (firstError) {
+            firstError.focus();
+            return null;
+        }
+        savedAddress = address;
+        byId("deliveryAddressText").textContent = [address.full_name, address.mobile, address.street,
+            `${address.barangay}, ${address.city}`, address.landmark && `Landmark: ${address.landmark}`,
+            address.rider_notes && `Rider notes: ${address.rider_notes}`].filter(Boolean).join("\n");
+        editor.hidden = true;
+        summary.hidden = false;
+        return savedAddress;
+    }
+
+    function sync() {
+        const delivery = document.querySelector('input[name="fulfillment"]:checked')?.value === "delivery";
+        byId("deliveryAddressCard").hidden = !delivery;
+        ["pickupStyleOptions", "pickupNameField", "pickupPhoneField"].forEach(id => { byId(id).hidden = delivery; });
+        byId("paymentTiming").textContent = delivery ? "Choose how you’d like to pay on delivery." : "Choose how you’d like to pay at pickup.";
+        byId("cashTiming").textContent = delivery ? "Pay the rider on delivery" : "Pay at the food cart counter";
+    }
+
+    for (const [id, message] of Object.values(fields)) {
+        if (message) byId(id).addEventListener("input", event => setError(event.target, ""));
+    }
+    byId("saveDeliveryAddress").addEventListener("click", () => {
+        if (save()) byId("editDeliveryAddress").focus();
+    });
+    byId("editDeliveryAddress").addEventListener("click", () => {
+        editor.hidden = false;
+        summary.hidden = true;
+        byId("deliveryName").focus();
+    });
+    sync();
+
+    return { save, sync, reset() {
+        savedAddress = null;
+        for (const [id, message] of Object.values(fields)) {
+            byId(id).value = "";
+            if (message) setError(byId(id), "");
+        }
+        byId("deliveryAddressText").textContent = "";
+        editor.hidden = false;
+        summary.hidden = true;
+    } };
+}
+
+function showOrderReceipt(receipt, customerName) {
+    const byId = id => document.getElementById(id);
+    const delivery = receipt.fulfillment === "delivery";
+    const amount = value => `₱${Number(value).toFixed(2)}`;
+    const tracking = new URL("order-status.html", window.location.href);
+    tracking.hash = `code=${receipt.code}`;
+    byId("receiptTicketId").textContent = receipt.code;
+    byId("receiptCustName").textContent = customerName;
+    byId("receiptOrderType").textContent = delivery ? "Delivery" : "Pickup";
+    const digitalChoice = document.querySelector('input[name="digitalPaymentType"]:checked')?.value === 'apple' ? 'Apple Pay' : 'Card';
+    const paymentLabel = receipt.payment_method === 'Card / Apple Pay' ? digitalChoice : receipt.payment_method;
+    byId("receiptPaymentMethod").textContent = `${paymentLabel} · payment due ${delivery ? "on delivery" : "at pickup"}`;
+    byId("receiptTotalPaid").textContent = amount(receipt.total_amount);
+    byId("trackOrderLiveBtn").href = tracking.href;
+    byId("receiptItemsList").innerHTML = receipt.items.map(item => `
+        <div class="receipt-item-row">
+            <span><strong>${Number(item.quantity)}×</strong> ${escapeHtml(item.product_name)}</span>
+            <span>${amount(item.subtotal)}</span>
+        </div>`).join("");
+
+    byId("checkoutFormView").style.display = "none";
+    byId("receiptView").classList.add("active");
+    byId("checkoutModal").classList.add("open");
+    byId("checkoutBackdrop").classList.add("open");
+    byId("checkoutModal").setAttribute("aria-labelledby", "receiptHeading");
+    byId("receiptHeading").focus();
+}
+
 function initCheckoutAndCartSystem() {
     const cartTrigger = document.getElementById("cartTrigger");
+    const bagPanel = document.getElementById('bagPanel');
+    const bagBackdrop = document.getElementById('bagBackdrop');
+    const favoritesPanel = document.getElementById('favoritesPanel');
+    const favoritesBackdrop = document.getElementById('favoritesBackdrop');
+    const closeBag = () => { bagPanel?.classList.remove('open'); bagBackdrop?.classList.remove('open'); };
+    const closeFavorites = () => { favoritesPanel?.classList.remove('open'); favoritesBackdrop?.classList.remove('open'); };
+    document.getElementById('bagCloseBtn')?.addEventListener('click', closeBag);
+    document.getElementById('bagContinueBtn')?.addEventListener('click', closeBag);
+    bagBackdrop?.addEventListener('click', closeBag);
+    document.getElementById('favoritesTrigger')?.addEventListener('click', () => { renderBagFavorites(); favoritesPanel?.classList.add('open'); favoritesBackdrop?.classList.add('open'); });
+    document.getElementById('favoritesCloseBtn')?.addEventListener('click', closeFavorites);
+    favoritesBackdrop?.addEventListener('click', closeFavorites);
+    document.getElementById('bagCheckoutBtn')?.addEventListener('click', () => {
+        if (!cartItems.length) return;
+        checkoutSource = 'bag';
+        checkoutItems = cartItems.map(item => ({...item}));
+        closeBag();
+        openCheckoutModal();
+    });
     const checkoutModal = document.getElementById("checkoutModal");
+    if (!checkoutModal) return;
     const checkoutBackdrop = document.getElementById("checkoutBackdrop");
     const modalCloseBtn = document.getElementById("modalCloseBtn");
     const clearCartBtn = document.getElementById("clearCartBtn");
     const confirmPayBtn = document.getElementById("confirmPayBtn");
+    const checkoutError = document.getElementById('checkoutError');
+    const setCheckoutError = message => {
+        checkoutError.textContent = message;
+        checkoutError.hidden = !message;
+        if (message) checkoutError.focus();
+    };
     const newOrderBtn = document.getElementById("newOrderBtn");
-    const downloadReceiptBtn = document.getElementById("downloadReceiptBtn");
+    const deliveryAddress = initDeliveryAddress();
+    updateCartBadge();
     const phoneInput = document.getElementById('custPhone');
     const phoneError = document.getElementById('phoneError');
     const emailInput = document.getElementById('custEmail');
     const emailError = document.getElementById('emailError');
+    const syncPaymentInstructions = () => {
+        const method = document.querySelector('input[name="paymentMethod"]:checked')?.value || 'GCash / Maya';
+        const delivery = document.querySelector('input[name="fulfillment"]:checked')?.value === 'delivery';
+        const timing = delivery ? 'on delivery' : 'at pickup';
+        const digitalChoice = document.getElementById('digitalPaymentChoice');
+        const choice = document.querySelector('input[name="digitalPaymentType"]:checked')?.value === 'apple' ? 'Apple Pay' : 'card';
+        document.getElementById('showGcashQrBtn').hidden = method !== 'GCash / Maya';
+        digitalChoice.hidden = method !== 'Card / Apple Pay';
+        document.getElementById('paymentInstructionText').textContent = method === 'Cash'
+            ? `Pay cash ${timing}. No payment is taken online.`
+            : method === 'Card / Apple Pay'
+                ? `Pay by ${choice} ${timing}. Your order is sent now; payment is completed when you receive it.`
+                : `Pay with GCash or Maya ${timing}. Placing an order does not confirm payment.`;
+        document.getElementById('cardTiming').textContent = `Pay ${timing}`;
+    };
+    syncPaymentInstructions();
+    document.querySelectorAll('input[name="digitalPaymentType"]').forEach(input => input.addEventListener('change', syncPaymentInstructions));
 
     function validateEmail() {
         if (!emailInput) return true;
@@ -691,30 +910,30 @@ function initCheckoutAndCartSystem() {
         const button = event.target.closest(".cart.add-btn, .buy-now-btn");
         if (button && !button.disabled) {
             const card = button.closest(".cart-card");
+            if (button.matches(".buy-now-btn")) {
+                openCustomizerForCard(card, "buy");
+                return;
+            }
             const item = extractQuickCardData(card);
             if (!addItemToCart(item)) return;
             bounceCart();
-            if (button.matches(".buy-now-btn")) {
-                openCheckoutModal();
-                return;
-            }
             button.classList.add('just-added');
             const originalLabel = button.dataset.restingLabel || button.innerHTML;
             button.dataset.restingLabel = originalLabel;
-            button.innerHTML = '<i class="fa-solid fa-check" aria-hidden="true"></i> Added';
+            button.innerHTML = '<i class="fa-solid fa-check" aria-hidden="true"></i> <span>Added</span>';
             clearTimeout(button.addedTimer);
             button.addedTimer = setTimeout(() => {
                 if (!button.disabled) button.innerHTML = originalLabel;
                 button.classList.remove('just-added');
             }, 1400);
-            showToast(`Added ${item.qty}× ${item.title} to cart!`);
+            showToast(`Added ${item.qty}× ${item.title} to bag!`);
         }
     });
 
     // 3. Floating Cart Trigger
     if (cartTrigger) {
         cartTrigger.addEventListener("click", () => {
-            openCheckoutModal();
+            openBag();
         });
     }
 
@@ -739,22 +958,28 @@ function initCheckoutAndCartSystem() {
         if (event.key === "Escape") event.stopPropagation();
     });
     function closeCheckout() {
+        if (confirmPayBtn?.classList.contains("is-brewing")) return;
         closeGcashQr();
         if (checkoutModal) checkoutModal.classList.remove("open");
         if (checkoutBackdrop) checkoutBackdrop.classList.remove("open");
+        checkoutItems = null;
     }
 
     if (modalCloseBtn) modalCloseBtn.addEventListener("click", closeCheckout);
-    document.getElementById('continueShoppingBtn')?.addEventListener('click', closeCheckout);
+    document.getElementById('continueShoppingBtn')?.addEventListener('click', () => {
+        if (confirmPayBtn?.classList.contains('is-brewing')) return;
+        const backToBag = checkoutSource === 'bag';
+        closeCheckout();
+        if (backToBag) openBag();
+    });
     if (checkoutBackdrop) checkoutBackdrop.addEventListener("click", closeCheckout);
-    document.querySelectorAll('input[name="pickupStyle"], input[name="paymentMethod"]').forEach(input => {
+    document.querySelectorAll('input[name="fulfillment"], input[name="pickupStyle"], input[name="paymentMethod"]').forEach(input => {
         input.addEventListener('change', () => {
             document.querySelectorAll(`input[name="${input.name}"]`).forEach(radio => {
                 radio.closest('label').classList.toggle('active', radio.checked);
             });
-            if (input.name === "paymentMethod" && input.checked && input.value.includes("GCash")) {
-                showGcashQr();
-            }
+            if (input.name === "fulfillment") deliveryAddress.sync();
+            if (input.name === "fulfillment" || input.name === "paymentMethod") syncPaymentInstructions();
         });
     });
     document.getElementById('custName')?.addEventListener('input', event => {
@@ -778,208 +1003,130 @@ function initCheckoutAndCartSystem() {
         });
     }
 
-    // 6. Dining Option Pills Switcher
-    document.querySelectorAll(".dining-options .option-pill").forEach(pill => {
-        pill.addEventListener("click", () => {
-            document.querySelectorAll(".dining-options .option-pill").forEach(p => p.classList.remove("active"));
-            pill.classList.add("active");
-            const radio = pill.querySelector("input");
-            if (radio) radio.checked = true;
-        });
-    });
+    // QR instructions are available on request; selecting GCash does not imply payment.
+    document.getElementById('showGcashQrBtn')?.addEventListener('click', showGcashQr);
 
-    // 7. Payment Methods Switcher
-    document.querySelectorAll(".payment-methods-grid .payment-pill").forEach(pill => {
-        pill.addEventListener("click", () => {
-            document.querySelectorAll(".payment-methods-grid .payment-pill").forEach(p => p.classList.remove("active"));
-            pill.classList.add("active");
-            const radio = pill.querySelector("input");
-            if (radio) radio.checked = true;
-            if (radio?.value.includes("GCash")) showGcashQr();
-        });
-    });
+    confirmPayBtn?.addEventListener("click", async () => {
+        if (confirmPayBtn.classList.contains("is-brewing")) return;
+        setCheckoutError('');
+        if (!checkoutItems?.length) {
+            showToast("Your cart is empty! Please choose a beverage or pastry.");
+            return;
+        }
 
-    // 8. Place Order & Pay Brewing Flow (Connected to real Laravel / Supabase API)
-    if (confirmPayBtn) {
-        confirmPayBtn.addEventListener("click", async () => {
-            if (confirmPayBtn.classList.contains("is-brewing")) return;
-            if (cartItems.length === 0) {
-                showToast("Your cart is empty! Please choose a beverage or pastry.");
+        const orderItems = checkoutItems.map(item => ({ ...item }));
+        const fulfillment = document.querySelector('input[name="fulfillment"]:checked')?.value || "pickup";
+        const delivery = fulfillment === "delivery";
+        const custNameInput = document.getElementById("custName");
+        const address = delivery ? deliveryAddress.save() : null;
+        const customerName = address?.full_name || custNameInput.value.trim();
+        const phone = delivery ? "" : phoneInput.value.trim();
+        if (delivery && !address) return;
+        if (!customerName) {
+            document.getElementById("nameError").hidden = false;
+            custNameInput.setAttribute("aria-invalid", "true");
+            custNameInput.setAttribute("aria-describedby", "nameError");
+            custNameInput.focus();
+            return;
+        }
+        if (!validateEmail()) {
+            emailInput.focus();
+            return;
+        }
+        if (!/^\d{0,12}$/.test(phone)) {
+            showPhoneReminder("Please enter digits only, up to a maximum of 12.");
+            phoneInput.focus();
+            return;
+        }
+
+        const payload = {
+            fulfillment,
+            customer_name: customerName,
+            customer_email: emailInput.value.trim() || null,
+            notes: document.getElementById("baristaNote").value.trim(),
+            payment_method: document.querySelector('input[name="paymentMethod"]:checked')?.value || "GCash / Maya",
+            ...(delivery ? { delivery_address: address } : {
+                contact_phone: phone || null,
+                pickup_style: document.querySelector('input[name="pickupStyle"]:checked')?.value,
+            }),
+            items: orderItems.map(item => ({
+                product_id: item.productId, quantity: item.qty, base_price: item.basePrice,
+                size: item.size, milk: item.milk, sugar: item.sugar, ice: item.ice,
+                serve: item.serve, addons: (item.addons || []).map(addon => addon.name), note: item.note,
+            })),
+        };
+        confirmPayBtn.classList.add("is-brewing");
+        confirmPayBtn.disabled = true;
+        confirmPayBtn.setAttribute('aria-busy', 'true');
+        const loaderText = confirmPayBtn.querySelector(".loader-text");
+        const barFill = confirmPayBtn.querySelector(".loader-bar-fill");
+        if (loaderText) loaderText.textContent = "Sending your order...";
+        if (barFill) barFill.style.width = "40%";
+
+        try {
+            const products = await refreshMenu?.();
+            if (!products) {
+                setCheckoutError("Could not verify menu availability. Please try again.");
                 return;
             }
-
-            const orderItems = cartItems.map(item => ({ ...item }));
-            const totalAmount = calculateCartTotal();
-            const selectedPayment = document.querySelector('input[name="paymentMethod"]:checked')?.value || "GCash / Maya";
-            const selectedPickup = document.querySelector('input[name="pickupStyle"]:checked')?.value || "To-Go Cup & Bag";
-            const custNameInput = document.getElementById("custName");
-            const custName = custNameInput?.value.trim() || "";
-            const custEmail = document.getElementById("custEmail")?.value.trim() || "";
-            const custPhone = document.getElementById("custPhone")?.value.trim() || "";
-            const baristaNote = document.getElementById("baristaNote")?.value.trim() || "";
-
-            if (!custName) {
-                document.getElementById('nameError').hidden = false;
-                custNameInput?.setAttribute('aria-invalid', 'true');
-                custNameInput?.setAttribute('aria-describedby', 'nameError');
-                if (custNameInput) custNameInput.focus();
+            const unavailable = orderItems.some(item => products.get(item.productId)?.is_available !== true);
+            const changed = !unavailable && orderItems.some(item => {
+                const product = products.get(item.productId);
+                return item.basePrice !== Number(product.price) || item.title !== product.name ||
+                    item.category !== normalizeMenuCategory(product.category);
+            });
+            if (unavailable || changed) {
+                renderCartModal();
+                const nextStep = checkoutSource === 'bag' ? 'Return to the bag and update it.' : 'Return to the menu and choose the item again.';
+                setCheckoutError(`${unavailable ? 'An item is unavailable.' : 'A menu item changed.'} ${nextStep}`);
                 return;
             }
-
-            if (!validateEmail()) {
-                emailInput.focus();
-                emailInput.reportValidity();
+            const result = await window.kopiClient.createOrder(payload);
+            const receipt = result?.data;
+            if (!result?.success || !/^[A-Za-z0-9_-]{32}$/.test(receipt?.code || "") || !Array.isArray(receipt.items)) {
+                setCheckoutError(result?.error || "We could not send your order. Your selections are safe; please try again.");
                 return;
             }
-            if (emailInput && !emailInput.reportValidity()) return;
-            if (!/^[0-9]{0,12}$/.test(custPhone)) {
-                showPhoneReminder('Please enter digits only, up to a maximum of 12.');
-                phoneInput?.focus();
-                return;
-            }
-            confirmPayBtn.classList.add("is-brewing");
-            const loaderText = confirmPayBtn.querySelector(".loader-text");
-            const barFill = confirmPayBtn.querySelector(".loader-bar-fill");
-
-            if (barFill) barFill.style.width = "0%";
-            setTimeout(() => {
-                if (barFill && confirmPayBtn.classList.contains("is-brewing") && barFill.style.width === "0%") barFill.style.width = "40%";
-            }, 50);
-            if (loaderText) loaderText.textContent = "Sending your order...";
-
-            // Map cart items into API payload
-            const orderPayload = {
-                customer_name: custName,
-                customer_email: custEmail || null,
-                user_id: window.kopiClient?.getCurrentUser()?.id || null,
-                notes: `${selectedPickup} • Phone: ${custPhone || 'N/A'} • Note: ${baristaNote || 'None'} • Payment: ${selectedPayment}`,
-                items: orderItems.map(item => ({
-                    product_id: item.productId,
-                    product_name: `${item.title} (${item.customsSummary})`,
-                    price: item.unitPrice,
-                    quantity: item.qty,
-                    subtotal: item.unitPrice * item.qty
-                }))
-            };
-
-            let createdOrder = null;
-
-            try {
-                if (window.kopiClient) {
-                    const products = await refreshMenu?.();
-                    const unavailable = products && orderItems.some(item => products.get(item.productId)?.is_available !== true);
-                    const changed = products && !unavailable && orderItems.some(item => {
-                        const product = products.get(item.productId);
-                        return item.basePrice !== Number(product.price) || item.title !== product.name ||
-                            item.category !== normalizeMenuCategory(product.category);
-                    });
-                    if (!products || unavailable || changed) {
-                        confirmPayBtn.classList.remove("is-brewing");
-                        if (barFill) barFill.style.width = "0%";
-                        if (products) renderCartModal();
-                        showToast(!products ? "Could not verify menu availability. Please try again."
-                            : unavailable ? "Remove unavailable items before ordering."
-                            : "The menu changed. Remove and re-add changed items before ordering.");
-                        return;
-                    }
-                    if (barFill) barFill.style.width = "75%";
-                    if (loaderText) loaderText.textContent = "Letting our team know...";
-                    const res = await window.kopiClient.createOrder(orderPayload);
-                    if (res && res.success && res.data) {
-                        createdOrder = res.data;
-                    } else if (res && res.error) {
-                        confirmPayBtn.classList.remove("is-brewing");
-                        if (barFill) barFill.style.width = "0%";
-                        showToast(res.error);
-                        return;
-                    }
-                }
-            } catch (err) {
-                console.warn("Order API error:", err);
-            }
-
-            // A receipt is only valid after the server accepts the order.
-            if (!createdOrder) {
-                confirmPayBtn.classList.remove('is-brewing');
-                if (barFill) barFill.style.width = '0%';
-                showToast('We could not send your order. Your cart is safe - please try again.');
-                return;
-            }
-
-            if (barFill) barFill.style.width = "100%";
-            if (loaderText) loaderText.textContent = "Your order is in!";
-
-            setTimeout(() => {
-                confirmPayBtn.classList.remove("is-brewing");
-                if (barFill) barFill.style.width = "0%";
-
-                const ticketId = `#${createdOrder.id}`;
-                const receiptTicketEl = document.getElementById("receiptTicketId");
-                const receiptCustNameEl = document.getElementById("receiptCustName");
-                const receiptOrderTypeEl = document.getElementById("receiptOrderType");
-                const receiptPayMethodEl = document.getElementById("receiptPaymentMethod");
-                const receiptTotalEl = document.getElementById("receiptTotalPaid");
-                const receiptItemsListEl = document.getElementById("receiptItemsList");
-                const trackOrderLiveBtn = document.getElementById("trackOrderLiveBtn");
-
-                if (receiptTicketEl) receiptTicketEl.textContent = ticketId;
-                if (receiptCustNameEl) receiptCustNameEl.textContent = custName;
-                if (receiptOrderTypeEl) receiptOrderTypeEl.textContent = selectedPickup.includes("To-Go") ? "To-Go" : "Dine-In Bench";
-                if (receiptPayMethodEl) receiptPayMethodEl.textContent = `${selectedPayment} - payment at pickup`;
-                if (receiptTotalEl) receiptTotalEl.textContent = `₱${createdOrder.total_amount || totalAmount}`;
-
-                if (trackOrderLiveBtn) {
-                    trackOrderLiveBtn.href = `order-status.html?id=${createdOrder.id}`;
-                }
-
-                if (receiptItemsListEl) {
-                    receiptItemsListEl.innerHTML = orderItems.map(item => `
-                        <div class="receipt-item-row">
-                            <span><strong>${item.qty}×</strong> ${escapeHtml(item.title)} (${escapeHtml(item.customsSummary)})</span>
-                            <span>₱${item.unitPrice * item.qty}</span>
-                        </div>
-                    `).join("");
-                }
-
-                const formView = document.getElementById("checkoutFormView");
-                const receiptView = document.getElementById("receiptView");
-
-                if (formView) formView.style.display = "none";
-                if (receiptView) receiptView.classList.add("active");
-
+            showOrderReceipt(receipt, customerName);
+            if (checkoutSource === 'bag') {
                 cartItems = [];
                 updateCartBadge();
-
-                if (window.kopiClient) {
-                    window.kopiClient.playChime('ping');
-                }
-
-                showToast(`Order #${createdOrder.id} placed! Kitchen is preparing.`);
-            }, 1000);
-        });
-    }
-
-    if (newOrderBtn) {
-        newOrderBtn.addEventListener("click", () => {
-            const formView = document.getElementById("checkoutFormView");
-            const receiptView = document.getElementById("receiptView");
-            if (receiptView) receiptView.classList.remove("active");
-            if (formView) formView.style.display = "flex";
-            closeCheckout();
-        });
-    }
-
-    if (downloadReceiptBtn) {
-        downloadReceiptBtn.addEventListener("click", () => {
-            const ticketId = document.getElementById("receiptTicketId")?.textContent || "#KK-8888";
-            const total = document.getElementById("receiptTotalPaid")?.textContent || "₱0";
-            const summaryText = `KKEOPI FOOD CART RECEIPT\nOrder: ${ticketId}\nTotal: ${total}\nStatus: Brewing at Food Cart\nThank you for supporting KKEOPI!`;
-            if (navigator.clipboard) {
-                navigator.clipboard.writeText(summaryText).catch(() => {});
+                renderCartModal();
             }
-            showToast(`Ticket ${ticketId} copied to clipboard!`);
-        });
-    }
+            deliveryAddress.reset();
+            window.kopiClient.playChime?.("ping");
+        } catch {
+            setCheckoutError("We could not send your order. Your selections are safe; please try again.");
+        } finally {
+            confirmPayBtn.classList.remove("is-brewing");
+            confirmPayBtn.disabled = false;
+            confirmPayBtn.removeAttribute('aria-busy');
+            if (barFill) barFill.style.width = "0%";
+        }
+    });
+
+    newOrderBtn?.addEventListener("click", () => {
+        document.getElementById("receiptView").classList.remove("active");
+        closeCheckout();
+    });
+
+    document.getElementById("copyOrderCodeBtn")?.addEventListener("click", async () => {
+        const code = document.getElementById("receiptTicketId");
+        if (!code.textContent) return;
+        try {
+            await navigator.clipboard.writeText(code.textContent);
+            showToast("Order code copied.");
+        } catch {
+            const range = document.createRange();
+            range.selectNodeContents(code);
+            const selection = window.getSelection();
+            selection?.removeAllRanges();
+            selection?.addRange(range);
+            showToast("Couldn’t copy automatically. Copy the highlighted code.");
+        }
+    });
+
+    document.getElementById("printReceiptBtn")?.addEventListener("click", () => window.print());
 }
 
 function extractQuickCardData(card) {
@@ -995,10 +1142,12 @@ function extractQuickCardData(card) {
     const sizeVal = activeSize ? (activeSize.getAttribute("data-size") || activeSize.textContent.split(" ")[0]) : "Regular";
     const sizeExtra = activeSize ? parseInt(activeSize.getAttribute("data-extra") || "0", 10) : 0;
 
-    const activeSugar = card.querySelector(".sugar-chips .chip.active");
-    const sugarVal = activeSugar ? (activeSugar.getAttribute("data-sugar") || activeSugar.textContent) : "50%";
-
     const isPastry = category === "pastries" || type === "pastry";
+    const activeSugar = card.querySelector(".sugar-chips .chip.active");
+    const sugarVal = activeSugar
+        ? (activeSugar.getAttribute("data-sugar") || activeSugar.textContent)
+        : (isPastry ? "Warm Toasted" : "50%");
+
     let unitPrice = basePrice;
     let customsList = [];
 
@@ -1051,18 +1200,26 @@ function addItemToCart(newItem) {
 }
 
 function updateCartBadge() {
+    try { localStorage.setItem(cartStorageKey, JSON.stringify(cartItems)); } catch {}
     const cartCountEl = document.getElementById("cartCount");
     const totalCount = cartItems.reduce((sum, item) => sum + item.qty, 0);
+    const totalAmount = calculateCartTotal();
     if (cartCountEl) cartCountEl.textContent = totalCount;
-    const label = document.querySelector('#cartTrigger .cart-label');
-    if (label) label.textContent = totalCount ? `Your bag \u00b7 \u20b1${calculateCartTotal()}` : 'Your bag';
+    const total = document.querySelector('#cartTrigger .bag-total');
+    if (total) total.textContent = `\u20b1${totalAmount.toLocaleString('en-PH')}`;
     const trigger = document.getElementById('cartTrigger');
     trigger?.classList.toggle('has-items', totalCount > 0);
-    trigger?.setAttribute('aria-label', `Review bag, ${totalCount} ${totalCount === 1 ? 'item' : 'items'}, ${calculateCartTotal()} pesos`);
+    trigger?.setAttribute('aria-label', `Review bag, ${totalCount} ${totalCount === 1 ? 'item' : 'items'}, ${totalAmount} pesos`);
 }
 
 function calculateCartTotal() {
     return cartItems.reduce((sum, item) => sum + (item.unitPrice * item.qty), 0);
+}
+
+function openBag() {
+    renderCartModal();
+    document.getElementById('bagPanel')?.classList.add('open');
+    document.getElementById('bagBackdrop')?.classList.add('open');
 }
 
 function openCheckoutModal() {
@@ -1071,12 +1228,37 @@ function openCheckoutModal() {
     const formView = document.getElementById("checkoutFormView");
     const receiptView = document.getElementById("receiptView");
 
+    if (!checkoutItems?.length && receiptView?.classList.contains("active")) {
+        checkoutModal?.classList.add("open");
+        checkoutBackdrop?.classList.add("open");
+        document.getElementById("receiptHeading")?.focus();
+        return;
+    }
     if (receiptView) receiptView.classList.remove("active");
     if (formView) formView.style.display = "flex";
+    checkoutModal?.setAttribute("aria-labelledby", "modalTitle");
 
-    renderCartModal();
+    renderCheckoutSummary();
+    const backButton = document.getElementById('continueShoppingBtn');
+    if (backButton) backButton.textContent = checkoutSource === 'bag' ? 'Back to bag' : 'Back to menu';
+    const title = document.getElementById('modalTitle');
+    if (title) title.textContent = checkoutSource === 'bag' ? 'Checkout your bag' : 'Buy Now checkout';
+    const error = document.getElementById('checkoutError');
+    if (error) { error.hidden = true; error.textContent = ''; }
     if (checkoutModal) checkoutModal.classList.add("open");
     if (checkoutBackdrop) checkoutBackdrop.classList.add("open");
+    title?.focus();
+}
+
+function renderCheckoutSummary() {
+    const items = checkoutItems || [];
+    const total = items.reduce((sum, item) => sum + item.unitPrice * item.qty, 0);
+    const amount = `₱${total.toLocaleString('en-PH')}`;
+    document.getElementById('checkoutItemsList').innerHTML = items.map(item => `<div class="checkout-summary-item"><img src="${escapeHtml(item.img)}" alt=""><div><strong>${escapeHtml(item.title)}</strong><span>${escapeHtml(item.customsSummary)}</span><small>Qty ${item.qty}</small></div><b>₱${(item.unitPrice * item.qty).toLocaleString('en-PH')}</b></div>`).join('');
+    for (const id of ['summarySubtotal', 'summaryTotal', 'payBtnAmount']) {
+        const target = document.getElementById(id);
+        if (target) target.textContent = amount;
+    }
 }
 
 function renderCartModal() {
@@ -1095,11 +1277,13 @@ function renderCartModal() {
     const totalAmount = calculateCartTotal();
 
     if (modalItemCount) modalItemCount.textContent = totalCount;
-    if (subtotalEl) subtotalEl.textContent = `₱${totalAmount}`;
-    if (totalEl) totalEl.textContent = `₱${totalAmount}`;
-    if (payBtnAmount) payBtnAmount.textContent = `₱${totalAmount}`;
+    const bagSubtotal = document.getElementById('bagSubtotal');
+    if (bagSubtotal) bagSubtotal.textContent = `₱${totalAmount.toLocaleString('en-PH')}`;
+    document.getElementById('bagCheckoutBtn').disabled = cartItems.length === 0;
+    document.getElementById('bagCheckoutBtn').textContent = `Proceed to Checkout · ₱${totalAmount.toLocaleString('en-PH')}`;
 
     if (!itemsListEl) return;
+    renderBagFavorites();
 
     if (cartItems.length === 0) {
         itemsListEl.innerHTML = `
@@ -1109,19 +1293,9 @@ function renderCartModal() {
                 <p class="empty-sub">Choose any delicious brew or fresh pastry to get started.</p>
             </div>
         `;
-        if (optionsSection) optionsSection.style.display = "none";
-        if (custSection) custSection.style.display = "none";
-        if (paySection) paySection.style.display = "none";
-        if (priceSection) priceSection.style.display = "none";
-        if (confirmBtn) confirmBtn.style.display = "none";
         return;
     }
 
-    if (optionsSection) optionsSection.style.display = "flex";
-    if (custSection) custSection.style.display = "flex";
-    if (paySection) paySection.style.display = "flex";
-    if (priceSection) priceSection.style.display = "flex";
-    if (confirmBtn) confirmBtn.style.display = "flex";
 
     itemsListEl.innerHTML = cartItems.map((item, index) => `
         <div class="cart-item-row" data-index="${index}">
@@ -1195,14 +1369,17 @@ function renderCartModal() {
     });
 }
 
+let cartBumpTimer;
 function bounceCart() {
     const trigger = document.getElementById("cartTrigger");
-    if (trigger) {
-        trigger.style.transform = "scale(1.2) translateY(-6px)";
-        setTimeout(() => {
-            trigger.style.transform = "";
-        }, 250);
-    }
+    if (!trigger) return;
+    trigger.classList.remove("is-bumping");
+    void trigger.offsetWidth;
+    trigger.classList.add("is-bumping");
+    clearTimeout(cartBumpTimer);
+    cartBumpTimer = setTimeout(() => {
+        trigger.classList.remove("is-bumping");
+    }, 480);
 }
 
 let toastTimeout;
@@ -1227,15 +1404,61 @@ function showToast(message) {
    ========================================================================== */
 function initHeartFavorites(card) {
     const heart = card.querySelector(".heart");
+    const id = card.dataset.productId;
+    const setState = active => {
+        heart.classList.toggle("active", active);
+        heart.setAttribute("aria-pressed", String(active));
+        heart.setAttribute("aria-label", active ? "Remove from favorites" : "Save to favorites");
+        heart.querySelector("i").classList.toggle("fa-solid", active);
+        heart.querySelector("i").classList.toggle("fa-regular", !active);
+    };
+    setState(favoriteIds.has(id));
     heart.addEventListener("click", event => {
         event.stopPropagation();
-        const active = heart.classList.toggle("active");
-        heart.setAttribute("aria-pressed", String(active));
-        const icon = heart.querySelector("i");
-        icon.classList.toggle("fa-solid", active);
-        icon.classList.toggle("fa-regular", !active);
-        if (active) showToast("Saved to favorites!");
+        const active = !favoriteIds.has(id);
+        if (active) favoriteIds.add(id); else favoriteIds.delete(id);
+        try { localStorage.setItem(favoriteStorageKey, JSON.stringify([...favoriteIds])); } catch {}
+        setState(active);
+        renderBagFavorites();
+        showToast(active ? "Saved to favorites!" : "Removed from favorites");
     });
+}
+
+function renderBagFavorites() {
+    const list = document.getElementById('favoriteItemsList');
+    const count = document.getElementById('favoriteCount');
+    if (!list) return;
+    const saved = [...favoriteIds].map(id => [id, menuProducts?.get(id)]).filter(([, product]) => product);
+    if (count) count.textContent = String(saved.length);
+    const bagCount = document.getElementById('bagFavoriteCount');
+    if (bagCount) {
+        bagCount.textContent = `${saved.length} ♥`;
+        bagCount.hidden = saved.length === 0;
+    }
+    list.innerHTML = saved.length ? saved.map(([id, product]) => `
+        <div class="favorite-item-row">
+            <img src="${escapeHtml(menuImageUrl(product.image))}" alt="" loading="lazy">
+            <div><strong>${escapeHtml(product.name)}</strong><span>₱${Number(product.price)}</span></div>
+            <button type="button" class="favorite-add-btn" data-id="${escapeHtml(id)}" ${product.is_available === true ? '' : 'disabled'}>${product.is_available === true ? 'Add to bag' : 'Sold out'}</button>
+            <button type="button" class="favorite-remove-btn" data-id="${escapeHtml(id)}" aria-label="Remove ${escapeHtml(product.name)} from favorites"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
+        </div>`).join('') : '<p class="favorite-empty">Tap a heart on the menu to save a favorite here.</p>';
+    list.querySelectorAll('.favorite-add-btn').forEach(button => button.addEventListener('click', () => {
+        const card = [...document.querySelectorAll('.products-grid .cart-card')].find(item => item.dataset.productId === button.dataset.id);
+        if (card && addItemToCart(extractQuickCardData(card))) showToast('Added favorite to bag!');
+    }));
+    list.querySelectorAll('.favorite-remove-btn').forEach(button => button.addEventListener('click', () => {
+        favoriteIds.delete(button.dataset.id);
+        try { localStorage.setItem(favoriteStorageKey, JSON.stringify([...favoriteIds])); } catch {}
+        const card = [...document.querySelectorAll('.products-grid .cart-card')].find(item => item.dataset.productId === button.dataset.id);
+        const heart = card?.querySelector('.heart');
+        if (heart) {
+            heart.classList.remove('active');
+            heart.setAttribute('aria-pressed', 'false');
+            heart.setAttribute('aria-label', 'Save to favorites');
+            heart.querySelector('i').classList.replace('fa-solid', 'fa-regular');
+        }
+        renderBagFavorites();
+    }));
 }
 
 /* ==========================================================================
@@ -1340,42 +1563,55 @@ function menuImageUrl(value) {
     return 'https://images.unsplash.com/photo-1517701604599-bb29b565090c?auto=format&fit=crop&w=800&q=80';
 }
 
+const koreanMenuNames = new Map([
+    ['iced latte', '아이스 라떼'],
+    ['spanish latte', '스패니시 라떼'],
+    ['matcha latte', '말차 라떼'],
+    ['caramel macchiato', '카라멜 마키아토'],
+    ['caramel iced coffee', '카라멜 아이스 커피'],
+    ['hazelnut latte', '헤이즐넛 라떼'],
+    ['iced americano', '아이스 아메리카노'],
+    ['strawberry cream latte', '딸기 크림 라떼'],
+    ['artisan butter croissant', '수제 버터 크루아상'],
+    ['spiced apple turnover', '시나몬 애플 턴오버'],
+    ['pain au chocolat', '뺑 오 쇼콜라'],
+    ['peach hibiscus tea', '복숭아 히비스커스 티']
+]);
+
 function updateMenuCard(card, id, product) {
     const category = normalizeMenuCategory(product.category);
     const pastry = category === 'pastries';
-    if (pastry !== (card.dataset.type === 'pastry')) {
-        const details = card.querySelector('.quick-custom-preview');
-        const template = document.getElementById(pastry ? 'pastryOptionsTemplate' : 'menuCardTemplate');
-        details.querySelectorAll('.chip-row').forEach(row => row.remove());
-        details.querySelector('summary span').textContent = pastry ? 'Serving preference' : 'Size & preferences';
-        template.content.querySelectorAll('.chip-row').forEach(row => details.append(row.cloneNode(true)));
-    }
     Object.assign(card.dataset, {
         productId: id, category, type: pastry ? 'pastry' : category === 'non-coffee' ? 'tea' : 'coffee',
         title: product.name ?? '', basePrice: Number(product.price)
     });
     card.querySelector('h2').textContent = card.dataset.title;
+    const koreanName = String(product.korean_name ?? '').trim() ||
+        koreanMenuNames.get(card.dataset.title.trim().toLowerCase()) || '';
+    const subtitle = card.querySelector('.product-name-ko');
+    subtitle.textContent = koreanName;
+    subtitle.hidden = !koreanName;
     card.querySelector('.desc').textContent = product.description ?? '';
     const img = card.querySelector('img');
     const url = menuImageUrl(product.image);
     if (img.src !== url) img.src = url;
     img.alt = card.dataset.title;
-    const extra = Number(card.querySelector('.size-chips .active')?.dataset.extra ?? 0);
-    card.querySelector('.price-tag').textContent = `₱${Number(product.price) + extra}`;
+    card.querySelector('.price-tag').textContent = `₱${Number(product.price)}`;
     const available = product.is_available === true;
+    card.classList.toggle('is-sold-out', !available);
     const add = card.querySelector('.add-btn');
-    const label = '<i class="fa-solid fa-plus" aria-hidden="true"></i> Add to Cart';
+    const label = '<i class="fa-solid fa-plus" aria-hidden="true"></i> <span>Add</span>';
     add.dataset.restingLabel = label;
     if (add.disabled !== !available || !add.classList.contains('just-added')) {
         add.classList.remove('just-added');
         clearTimeout(add.addedTimer);
-        add.innerHTML = available ? label : '<i class="fa-solid fa-ban" aria-hidden="true"></i> Sold Out';
+        add.innerHTML = available ? label : '<i class="fa-solid fa-ban" aria-hidden="true"></i> <span>Sold Out</span>';
     }
-    card.style.opacity = available ? '' : '0.6';
+    card.style.opacity = available ? '' : '0.68';
     const badge = card.querySelector('.tag-badge');
     badge.hidden = available;
     badge.textContent = available ? '' : 'Sold Out';
-    card.querySelectorAll('.cart-actions button, .quick-custom-preview .chip').forEach(button => {
+    card.querySelectorAll('.cart-actions button').forEach(button => {
         button.disabled = !available;
     });
 }
@@ -1384,6 +1620,7 @@ function initLiveMenuSync(applyMenuFilters) {
     const client = window.kopiClient;
     const grid = document.querySelector('.products-grid');
     const template = document.getElementById('menuCardTemplate');
+    if (!grid || !template) return;
     const errorMessage = document.getElementById('menuError');
     const cards = new Map();
     let pending = false;
@@ -1419,6 +1656,7 @@ function initLiveMenuSync(applyMenuFilters) {
                         }
                     }
                     menuState = 'ready';
+                    renderBagFavorites();
                 } catch {
                     menuState = 'error';
                 }

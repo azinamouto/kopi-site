@@ -32,6 +32,7 @@ class KkeopiClient {
     this.listeners = new Map();
     this.currentUser = this.loadUser();
     this.session = null;
+    this.ownerSession = null;
     this.supabase = null;
     this.supabaseInitPromise = null;
     this.audioCtx = null;
@@ -42,10 +43,9 @@ class KkeopiClient {
   }
 
   resolveBaseUrl() {
-    const origin = window.location.origin;
-    const pathname = window.location.pathname || '/';
-    const dirPath = pathname.replace(/\/[^/]*\.[a-zA-Z0-9]+$/, '').replace(/\/+$/, '');
-    return origin + dirPath;
+    // API routes are rooted at /api, including when the staff page uses the
+    // extensionless /kkeopisecretportal URL.
+    return window.location.origin;
   }
 
   initBroadcastChannel() {
@@ -116,13 +116,13 @@ class KkeopiClient {
         // Mark live status as connected
         this.emit('ws:status', { connected: true, mode: 'supabase' });
 
-        // Subscribe to Supabase Realtime changes on orders and products
+        // Subscribe to public menu changes only
         this.setupSupabaseRealtime();
 
         // Listen to Supabase Auth state changes
-        this.supabase.auth.onAuthStateChange(async (event, session) => {
+        this.supabase.auth.onAuthStateChange((event, session) => {
           if (session && session.user) {
-            await this.handleSupabaseSession(session);
+            setTimeout(() => { void this.handleSupabaseSession(session); }, 0);
           } else if (event === 'SIGNED_OUT') {
             this.handleSignOut();
           }
@@ -134,7 +134,7 @@ class KkeopiClient {
           await this.handleSupabaseSession(sessionData.session);
         }
 
-        // Start lightweight background sync timer so admin & tracker stay fresh
+        // Start lightweight polling for the staff order queue
         this.startPollingFallback();
 
         return this.supabase;
@@ -152,34 +152,6 @@ class KkeopiClient {
     try {
       this.realtimeChannel = this.supabase
         .channel('kkeopi-realtime-db')
-        .on(
-          'postgres_changes',
-          { event: 'INSERT', schema: 'public', table: 'orders' },
-          async (payload) => {
-            if (payload && payload.new && payload.new.id) {
-              // Fetch complete order with order_items
-              const full = await this.getOrder(payload.new.id);
-              if (full && full.success && full.data) {
-                this.emit('order:created', { order: full.data });
-              }
-            }
-          }
-        )
-        .on(
-          'postgres_changes',
-          { event: 'UPDATE', schema: 'public', table: 'orders' },
-          async (payload) => {
-            if (payload && payload.new && payload.new.id) {
-              const full = await this.getOrder(payload.new.id);
-              const orderObj = full?.data || payload.new;
-              this.emit('order:status_updated', {
-                order_id: orderObj.id,
-                status: orderObj.status,
-                order: orderObj,
-              });
-            }
-          }
-        )
         .on(
           'postgres_changes',
           { event: '*', schema: 'public', table: 'products' },
@@ -228,7 +200,6 @@ class KkeopiClient {
       name: fullName,
       avatar: avatar,
       role: 'CUSTOMER',
-      token: session.access_token,
     };
 
     this.session = session;
@@ -307,99 +278,70 @@ class KkeopiClient {
     this.handleSignOut();
   }
 
-  // Dedicated Admin Authentication (works directly in browser + optional API)
-  async adminLogin(username, password) {
-    const cleanUser = (username || '').trim().toLowerCase();
-    const cleanPass = password || '';
-    const configuredEmail = String(window.KKEOPI_CONFIG?.adminEmail || 'kate.kkeopi.com')
-      .trim()
-      .toLowerCase();
-
-    if (
-      (cleanUser === 'kate.kkeopi.com' || cleanUser === configuredEmail) &&
-      cleanPass === 'kkeopi123'
-    ) {
-      const token = 'adm_barista_session_secret_2026';
-      const user = {
-        id: 'usr_admin',
-        username: 'kate.kkeopi.com',
-        name: 'Kate Lorene',
-        email: 'kate.kkeopi.com',
-        role: 'ADMIN',
-      };
-      sessionStorage.setItem('kopi_admin_token', token);
-      sessionStorage.setItem('kopi_admin_user', JSON.stringify(user));
-      this.sendWs({ type: 'init', role: 'admin' });
-      this.emit('admin:auth', user);
-      return { success: true, token, user };
-    }
-
-    if (window.KKEOPI_CONFIG?.staticHosting || window.location.protocol === 'file:') {
-      throw new Error('Invalid email or password.');
-    }
-
-    // Fallback to API login if custom server credentials are configured
+  async staffRequest(path, method, body) {
     try {
-      const res = await fetch(`${this.baseUrl}/api/admin/login`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ username: cleanUser, email: cleanUser, password: cleanPass }),
+      const response = await fetch(`${this.baseUrl}/api/${path}`, {
+        method, credentials: 'same-origin', cache: 'no-store',
+        headers: this.getAuthHeaders(), body: body === undefined ? undefined : JSON.stringify(body),
       });
-      const data = await res.json();
-      const token = data.token || data.data?.token;
-      const user = data.user || data.data?.user;
-      if (res.ok && data.success && token) {
-        sessionStorage.setItem('kopi_admin_token', token);
-        sessionStorage.setItem('kopi_admin_user', JSON.stringify(user));
-        this.sendWs({ type: 'init', role: 'admin' });
-        this.emit('admin:auth', user);
-        return { success: true, token, user };
-      }
-      throw new Error(data.error || 'Invalid email or password.');
-    } catch (err) {
-      if (err instanceof SyntaxError) {
-        throw new Error('Invalid email or password.');
-      }
-      throw err;
+      return await response.json();
+    } catch {
+      throw new Error('Could not reach the staff service. Open this page from the running app and try again.');
     }
   }
 
-  adminLogout() {
-    sessionStorage.removeItem('kopi_admin_token');
-    sessionStorage.removeItem('kopi_admin_user');
-    localStorage.removeItem('kopi_admin_token');
-    this.sendWs({ type: 'init', role: 'customer' });
+  async restoreAdminSession() {
+    try {
+      const result = await this.staffRequest('staff-session', 'GET');
+      this.ownerSession = result.success ? result.data : null;
+    } catch {
+      this.ownerSession = null;
+    }
+    if (!this.ownerSession) await this.ensureSupabase();
+  }
+
+  async adminLogin(username, password) {
+    const login = username.trim();
+    if (!login.includes('@')) {
+      const result = await this.staffRequest('staff-session', 'POST', { username: login, password });
+      if (!result.success || !result.data?.name) throw new Error(result.error || 'Could not sign in. Please try again.');
+      this.ownerSession = result.data;
+      return;
+    }
+    const supabase = await this.ensureSupabase();
+    if (!supabase) throw new Error('Staff sign-in is unavailable.');
+    const { data, error } = await supabase.auth.signInWithPassword({ email: login, password });
+    if (error || !data.session) throw new Error('Invalid email or password.');
+    if (!['staff', 'admin'].includes(data.user?.app_metadata?.role)) {
+      await supabase.auth.signOut();
+      throw new Error('This account does not have staff access.');
+    }
+    await this.handleSupabaseSession(data.session);
+  }
+
+  async adminLogout() {
+    if (this.ownerSession) {
+      const result = await this.staffRequest('staff-session', 'DELETE', {});
+      if (!result.success) throw new Error('Could not sign out.');
+      this.ownerSession = null;
+    }
+    this.session = null;
+    await this.logout();
     this.emit('admin:auth', null);
   }
 
-  getAdminToken() {
-    return sessionStorage.getItem('kopi_admin_token') || localStorage.getItem('kopi_admin_token') || null;
-  }
-
   isAdminAuthenticated() {
-    return !!this.getAdminToken();
+    return Boolean(this.ownerSession) || ['staff', 'admin'].includes(this.session?.user?.app_metadata?.role);
   }
 
   getAdminUser() {
-    try {
-      const stored = sessionStorage.getItem('kopi_admin_user');
-      return stored ? JSON.parse(stored) : null;
-    } catch {
-      return null;
-    }
+    return this.ownerSession || (this.isAdminAuthenticated() ? this.currentUser : null);
   }
 
   getAuthHeaders() {
     const headers = { 'Content-Type': 'application/json' };
-    const adminToken = this.getAdminToken();
-    if (adminToken) {
-      headers['Authorization'] = `Bearer ${adminToken}`;
-      return headers;
-    }
-    const token = this.session?.access_token || this.currentUser?.token;
-    if (token) {
-      headers['Authorization'] = `Bearer ${token}`;
-    }
+    const token = this.session?.access_token;
+    if (token) headers.Authorization = 'Bearer ' + token;
     return headers;
   }
 
@@ -531,8 +473,6 @@ class KkeopiClient {
         this.wsConnected = true;
         this.wsAttempts = 0;
         this.emit('ws:status', { connected: true, mode: 'websocket' });
-        const role = this.isAdmin() ? 'admin' : 'customer';
-        this.sendWs({ type: 'init', role });
       };
 
       this.ws.onmessage = (event) => {
@@ -661,7 +601,17 @@ class KkeopiClient {
     return res.json();
   }
 
+  async changeStaffProduct(method, data, event) {
+    const result = await this.staffRequest('staff-products', method, data);
+    if (result.success) {
+      this.broadcastCrossTab(event, result.data);
+      this.emit(event, result.data);
+    }
+    return result;
+  }
+
   async createProduct(productData) {
+    if (this.ownerSession) return this.changeStaffProduct('POST', productData, 'product:created');
     const sb = await this.ensureSupabase();
     if (sb) {
       try {
@@ -709,6 +659,7 @@ class KkeopiClient {
   }
 
   async updateProduct(id, productData) {
+    if (this.ownerSession) return this.changeStaffProduct('PATCH', { ...productData, id }, 'product:updated');
     const sb = await this.ensureSupabase();
     if (sb) {
       try {
@@ -742,6 +693,7 @@ class KkeopiClient {
   }
 
   async deleteProduct(id) {
+    if (this.ownerSession) return this.changeStaffProduct('DELETE', { id }, 'product:deleted');
     const sb = await this.ensureSupabase();
     if (sb) {
       try {
@@ -764,243 +716,28 @@ class KkeopiClient {
     return res.json();
   }
 
-  // 2. ORDERS (Direct Browser-to-Supabase!)
-  async getOrders(userId = '') {
-    const sb = await this.ensureSupabase();
-    if (sb) {
-      try {
-        let query = sb
-          .from('orders')
-          .select('*, items:order_items(*)')
-          .order('created_at', { ascending: false });
-        if (userId) {
-          query = query.eq('user_id', userId);
-        }
-        const { data, error } = await query;
-        if (!error && Array.isArray(data)) {
-          return {
-            success: true,
-            data: data.map((o) => this.normalizeOrder(o)),
-          };
-        }
-      } catch (err) {
-        console.warn('[Supabase] getOrders error:', err);
-      }
-    }
-
-    const url = userId
-      ? `${this.baseUrl}/api/orders?user_id=${encodeURIComponent(userId)}`
-      : `${this.baseUrl}/api/orders`;
-    const res = await fetch(url, { headers: this.getAuthHeaders() });
-    return res.json();
-  }
-
-  async getMyOrders() {
-    const targetUserId = this.currentUser?.id;
-    if (!targetUserId) {
-      return { success: true, data: [] };
-    }
-    return this.getOrders(targetUserId);
-  }
-
-  async getOrder(id) {
-    const sb = await this.ensureSupabase();
-    if (sb) {
-      try {
-        const { data, error } = await sb
-          .from('orders')
-          .select('*, items:order_items(*)')
-          .eq('id', id)
-          .single();
-        if (!error && data) {
-          return { success: true, data: this.normalizeOrder(data) };
-        }
-      } catch {
-        // Fallback
-      }
-    }
-
-    const res = await fetch(`${this.baseUrl}/api/orders/${id}`, {
+  async orderRequest(method, data) {
+    if (this.ownerSession && method !== 'POST') return this.staffRequest('orders', method, data);
+    await this.ensureSupabase();
+    const response = await fetch(this.baseUrl + '/api/orders', {
+      method,
       headers: this.getAuthHeaders(),
+      body: data === undefined ? undefined : JSON.stringify(data),
+      cache: 'no-store',
     });
-    return res.json();
+    return response.json();
   }
 
-  async createOrder(orderData) {
-    const customerEmail = String(orderData.customer_email || '').trim();
-    if (customerEmail && (customerEmail.length > 254 || !/^[a-zA-Z0-9_%+\-]+(?:\.[a-zA-Z0-9_%+\-]+)*@(?:[a-zA-Z0-9](?:[a-zA-Z0-9\-]{0,61}[a-zA-Z0-9])?\.)+[a-zA-Z]{2,63}$/.test(customerEmail))) {
-      return { success: false, error: 'Please enter a valid email address with a domain extension (e.g., name@example.com).' };
-    }
-    const sb = await this.ensureSupabase();
-    if (sb) {
-      try {
-        const items = Array.isArray(orderData.items) ? orderData.items : [];
-        if (items.length === 0) {
-          return { success: false, error: 'Your cart is empty.' };
-        }
-        if (items.some(item => item.product_id == null || item.product_id === '')) {
-          return { success: false, error: 'A cart item is missing its menu ID.' };
-        }
-
-        const customerName = String(orderData.customer_name || '').trim();
-        if (!customerName) {
-          return { success: false, error: 'Buyer name is required.' };
-        }
-
-        // Calculate total amount from items
-        let totalAmount = 0;
-        const normalizedItems = items.map((it) => {
-          const qty = Math.max(1, Math.floor(Number(it.quantity) || 1));
-          const price = Number(it.price || 0);
-          const subtotal = Number(it.subtotal || price * qty);
-          totalAmount += subtotal;
-          return {
-            product_id: String(it.product_id),
-            product_name: String(it.product_name || 'Specialty Drink').trim(),
-            quantity: qty,
-            price,
-            subtotal,
-          };
-        });
-
-        // Verify user_id exists in `users` table so foreign key constraint never fails
-        let safeUserId = null;
-        const candidateUserId = orderData.user_id || this.currentUser?.id || null;
-        if (candidateUserId) {
-          const { data: userRow } = await sb
-            .from('users')
-            .select('id')
-            .eq('id', candidateUserId)
-            .maybeSingle();
-          if (userRow && userRow.id) {
-            safeUserId = userRow.id;
-          }
-        }
-
-        const now = new Date().toISOString();
-
-        // 1. Insert into Supabase `orders` table
-        const { data: createdOrderRow, error: orderErr } = await sb
-          .from('orders')
-          .insert([
-            {
-              user_id: safeUserId,
-              customer_name: customerName,
-              customer_email: orderData.customer_email ? String(orderData.customer_email).trim() : '',
-              status: 'PENDING',
-              total_amount: totalAmount,
-              notes: orderData.notes || '',
-              created_at: now,
-              updated_at: now,
-            },
-          ])
-          .select()
-          .single();
-
-        if (orderErr || !createdOrderRow) {
-          return {
-            success: false,
-            error: orderErr?.message || 'Failed to save order to Supabase',
-          };
-        }
-
-        // 2. Insert items into Supabase `order_items` table
-        const itemsPayload = normalizedItems.map((it) => ({
-          order_id: createdOrderRow.id,
-          product_id: it.product_id,
-          product_name: it.product_name,
-          quantity: it.quantity,
-          price: it.price,
-          subtotal: it.subtotal,
-          created_at: now,
-        }));
-
-        const { data: insertedItems, error: itemsErr } = await sb
-          .from('order_items')
-          .insert(itemsPayload)
-          .select();
-
-        if (itemsErr) {
-          return { success: false, error: 'Could not save the order items. Please check the menu and try again.' };
-        }
-
-        const completeOrder = this.normalizeOrder({
-          ...createdOrderRow,
-          items: insertedItems || itemsPayload,
-        });
-
-        // Notify other tabs in the same browser immediately
-        this.broadcastCrossTab('order:created', { order: completeOrder });
-        this.emit('order:created', { order: completeOrder });
-
-        return {
-          success: true,
-          message: 'Order created in Supabase',
-          data: completeOrder,
-        };
-      } catch (err) {
-        return {
-          success: false,
-          error: err.message || 'Error communicating with Supabase',
-        };
-      }
-    }
-
-    // Fallback to backend API if Supabase client not loaded
-    const payload = {
-      ...orderData,
-      user_id: orderData.user_id || this.currentUser?.id || null,
-    };
-
-    const res = await fetch(`${this.baseUrl}/api/orders`, {
-      method: 'POST',
-      headers: this.getAuthHeaders(),
-      body: JSON.stringify(payload),
-    });
-    return res.json();
+  getOrders() {
+    return this.orderRequest('GET');
   }
 
-  async updateOrderStatus(id, status) {
-    const sb = await this.ensureSupabase();
-    if (sb) {
-      try {
-        const now = new Date().toISOString();
-        const { data, error } = await sb
-          .from('orders')
-          .update({ status, updated_at: now })
-          .eq('id', id)
-          .select('*, items:order_items(*)')
-          .single();
+  createOrder(orderData) {
+    return this.orderRequest('POST', orderData);
+  }
 
-        if (error) {
-          return { success: false, error: error.message };
-        }
-
-        const updatedOrder = this.normalizeOrder(data);
-        const eventPayload = {
-          order_id: updatedOrder.id,
-          status: updatedOrder.status,
-          order: updatedOrder,
-        };
-
-        this.broadcastCrossTab('order:status_updated', eventPayload);
-        this.emit('order:status_updated', eventPayload);
-
-        return {
-          success: true,
-          data: updatedOrder,
-        };
-      } catch (err) {
-        return { success: false, error: err.message || 'Failed to update status in Supabase' };
-      }
-    }
-
-    const res = await fetch(`${this.baseUrl}/api/orders/${id}/status`, {
-      method: 'PUT',
-      headers: this.getAuthHeaders(),
-      body: JSON.stringify({ status }),
-    });
-    return res.json();
+  updateOrderStatus(id, status) {
+    return this.orderRequest('PATCH', { id: Number(id), status });
   }
 
   async getStats() {

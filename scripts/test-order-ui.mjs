@@ -3,13 +3,14 @@ import { readFile } from 'node:fs/promises';
 import vm from 'node:vm';
 
 class Element {
+  hidden = false;
   value = '';
   style = { setProperty(name, value) { this[name] = String(value); } };
   dataset = {};
   children = [];
   handlers = {};
   attributes = {};
-  classList = { add() {}, remove() {}, contains() { return false; } };
+  classList = { add() {}, remove() {}, toggle() {}, contains() { return false; } };
   addEventListener(name, handler) { this.handlers[name] = handler; }
   setAttribute(name, value) { this.attributes[name] = value; }
   removeAttribute(name) { delete this.attributes[name]; }
@@ -23,26 +24,39 @@ class Element {
   get firstElementChild() { return this.children[0]; }
 }
 
-function harness() {
+function harness(hash = '') {
   const elements = new Map();
+  const timers = new Map();
+  let timerId = 0;
   const document = {
     body: new Element(), handlers: {},
     createElement: () => new Element(),
     getElementById(id) {
-      if (!elements.has(id)) elements.set(id, new Element());
+      if (!elements.has(id)) elements.set(id, Object.assign(new Element(), { id }));
       return elements.get(id);
     },
     querySelectorAll: () => [],
+    querySelector: () => null,
     addEventListener(name, handler) { this.handlers[name] = handler; },
   };
-  const context = vm.createContext({ document, console, URLSearchParams, navigator: { onLine:true },
-    setInterval() {}, clearInterval() {}, setTimeout() {}, clearTimeout() {},
-    window: { addEventListener() {}, matchMedia: () => ({ matches:false }), location: { search: '?id=1', pathname: '/order-status.html' }, history: { replaceState() {} } },
+  const context = vm.createContext({ document, console, URL, URLSearchParams, AbortController, navigator: { onLine:true },
+    setInterval() {}, clearInterval() {},
+    setTimeout(callback, delay) { timerId++; timers.set(timerId, { callback, delay }); return timerId; },
+    clearTimeout(id) { timers.delete(id); },
+    window: { addEventListener() {}, matchMedia: () => ({ matches:false }), location: { hash, href: 'https://fixture.invalid/order-status.html' + hash }, history: { replaceState() {} } },
   });
-  return { document, context, get: id => document.getElementById(id) };
+  return { document, context, timers, get: id => document.getElementById(id), nextPoll() {
+    const [id, timer] = [...timers.entries()].find(([, timer]) => timer.delay === 5000);
+    timers.delete(id);
+    return timer.callback();
+  } };
 }
 
 const products = await readFile(new URL('../products.js', import.meta.url), 'utf8');
+const orderingMarkup = await readFile(new URL('../products.html', import.meta.url), 'utf8');
+assert.match(orderingMarkup, /name="paymentMethod" value="Card \/ Apple Pay"/);
+assert.match(orderingMarkup, /name="digitalPaymentType" value="apple"/);
+assert.doesNotMatch(orderingMarkup, /id="demoCardNumber"|id="demoCardCvc"/);
 const checkout = harness();
 vm.runInContext(products, checkout.context);
 vm.runInContext('initCheckoutAndCartSystem()', checkout.context);
@@ -94,82 +108,155 @@ assert.equal(email.value, 'name@example.com');
 assert.equal(emailError.hidden, true);
 
 checkout.document.querySelector = () => null;
-vm.runInContext('cartItems = [{ qty: 1, unitPrice: 100 }]', checkout.context);
+vm.runInContext('cartItems = [{ qty: 1, unitPrice: 100 }]; checkoutItems = cartItems.map(item => ({ ...item }))', checkout.context);
 checkout.get('custName').value = 'Test Customer';
 email.value = 'name@example';
 await checkout.get('confirmPayBtn').handlers.click();
 assert.equal(email.focused, true, 'Invalid email blocks checkout and focuses the field');
 assert.equal(emailError.hidden, false);
 
+// Direct purchase uses a separate checkout snapshot and leaves the saved bag intact.
+vm.runInContext(`
+  cartItems = [{ productId: 'bag-item', qty: 2, unitPrice: 90 }];
+  menuProducts = new Map([['direct-item', { price: 150, category: 'signature', is_available: true }]]);
+  activeCustomizerState = { ...activeCustomizerState, mode: 'buy', productId: 'direct-item',
+    title: 'Direct Latte', basePrice: 150, category: 'signature', size: 'Regular', sizeExtra: 0,
+    milk: 'Whole Milk', milkExtra: 0, sugar: '50%', ice: 'Regular Ice', addons: [], note: '', qty: 1 };
+  saveCustomizerState();
+`, checkout.context);
+assert.equal(vm.runInContext('checkoutSource', checkout.context), 'direct');
+assert.equal(vm.runInContext('checkoutItems[0].productId', checkout.context), 'direct-item');
+assert.equal(vm.runInContext('cartItems[0].productId', checkout.context), 'bag-item');
+assert.match(checkout.get('checkoutItemsList').innerHTML, /Direct Latte/);
+checkout.get('bagCheckoutBtn').handlers.click();
+assert.equal(vm.runInContext('checkoutSource', checkout.context), 'bag');
+assert.equal(vm.runInContext('checkoutItems[0].productId', checkout.context), 'bag-item');
+
+let deliverySelected = false;
+checkout.document.querySelector = selector => selector.includes('fulfillment') && deliverySelected ? { value: 'delivery' } : null;
+const address = vm.runInContext('initDeliveryAddress()', checkout.context);
+assert.equal(checkout.get('deliveryAddressCard').hidden, true);
+deliverySelected = true;
+address.sync();
+assert.equal(checkout.get('deliveryAddressCard').hidden, false);
+assert.equal(address.save(), null);
+assert.equal(checkout.get('deliveryName').focused, true);
+assert.match(checkout.get('deliveryStreetError').textContent, /house\/unit/);
+for (const [id, value] of Object.entries({deliveryName: 'Sample Name', deliveryMobile: '+63 (917) 000-0000',
+  deliveryStreet: 'Sample Street', deliveryBarangay: 'Sample Barangay', deliveryCity: 'Sample City'})) checkout.get(id).value = value;
+assert.equal(address.save().mobile, '+639170000000');
+assert.equal(checkout.get('deliveryAddressSummary').hidden, false);
+checkout.get('editDeliveryAddress').handlers.click();
+checkout.get('deliveryStreet').value = 'Updated Street';
+assert.equal(address.save().street, 'Updated Street');
+assert.match(checkout.get('deliveryAddressText').textContent, /Updated Street/);
+deliverySelected = false;
+address.sync();
+assert.equal(checkout.get('deliveryAddressCard').hidden, true);
+
 const tracker = await readFile(new URL('../assets/order-status.js', import.meta.url), 'utf8');
+const deliveryCode = 'd'.repeat(32);
+const pickupCode = 'p'.repeat(32);
+const notFound = 'z'.repeat(32);
+const time = new Date().toISOString();
+
+const receipt = { code: deliveryCode, fulfillment: 'delivery', payment_method: 'Cash', total_amount: 241,
+  items: [{ product_name: 'Latte & Oat Milk', quantity: 2, subtotal: 241 }] };
+checkout.context.receiptFixture = receipt;
+vm.runInContext('showOrderReceipt(receiptFixture, "Sample Name")', checkout.context);
+const expectedLink = 'https://fixture.invalid/order-status.html#code=' + deliveryCode;
+assert.equal(checkout.get('trackOrderLiveBtn').href, expectedLink);
+assert.equal(checkout.get('receiptTicketId').textContent, deliveryCode);
+assert.equal(checkout.get('receiptOrderType').textContent, 'Delivery');
+assert.equal(checkout.get('receiptTotalPaid').textContent, '₱241.00');
+assert.match(checkout.get('receiptItemsList').innerHTML, /2×.*Latte &amp; Oat Milk/);
+checkout.document.querySelector = selector => selector.includes('digitalPaymentType') ? { value: 'apple' } : null;
+checkout.context.cardReceiptFixture = { ...receipt, payment_method: 'Card / Apple Pay' };
+vm.runInContext('showOrderReceipt(cardReceiptFixture, "Sample Name")', checkout.context);
+assert.match(checkout.get('receiptPaymentMethod').textContent, /Apple Pay.*payment due on delivery/);
+assert.doesNotMatch(checkout.get('receiptPaymentMethod').textContent, /preview|paid/i);
+let copiedCode;
+checkout.context.navigator.clipboard = { async writeText(value) { copiedCode = value; } };
+await checkout.get('copyOrderCodeBtn').handlers.click();
+assert.equal(copiedCode, deliveryCode);
+let printed = false;
+checkout.context.window.print = () => { printed = true; };
+checkout.get('printReceiptBtn').handlers.click();
+assert.ok(printed);
+
 for (const mode of ['unsupported', 'denied', 'granted', 'constructor-fails']) {
-  const h = harness();
-  const listeners = {};
-  const chimes = [];
+  const trackerHarness = harness('#code=' + deliveryCode);
   let nativeCount = 0;
-  let order = { id: 1, status: 'PENDING', created_at: '2026-10-07T00:00:00Z', items: [] };
-  let pendingFetch;
-  h.context.window.kopiClient = {
-    on(name, handler) { listeners[name] = handler; },
-    getOrder: async () => pendingFetch || { success: true, data: { ...order } },
-    playChime: sound => chimes.push(sound),
+  let status = 'PENDING';
+  let nextResponse;
+  const lookups = [];
+  trackerHarness.context.fetch = async (path, options) => {
+    assert.equal(path, 'api/track-order');
+    assert.equal(options.method, 'POST');
+    assert.equal(options.credentials, 'omit');
+    const { code } = JSON.parse(options.body);
+    lookups.push(code);
+    if (nextResponse) {
+      const override = nextResponse;
+      nextResponse = null;
+      return override;
+    }
+    if (code === notFound) return new Response(null, { status: 404 });
+    return Response.json({ data: { status, fulfillment: code === deliveryCode ? 'delivery' : 'pickup', created_at: time } });
   };
   if (mode !== 'unsupported') {
     class Notification {
       static permission = mode === 'denied' ? 'denied' : 'granted';
+      static async requestPermission() { return this.permission; }
       constructor() {
         if (mode === 'constructor-fails') throw new Error('Unsupported constructor');
         nativeCount++;
       }
-      close() {}
     }
-    h.context.Notification = h.context.window.Notification = Notification;
+    trackerHarness.context.Notification = trackerHarness.context.window.Notification = Notification;
   }
-  vm.runInContext(tracker, h.context);
-  await h.document.handlers.DOMContentLoaded();
-  const region = h.document.body.children[0];
+  vm.runInContext(tracker, trackerHarness.context);
+  await trackerHarness.document.handlers.DOMContentLoaded();
+  const region = trackerHarness.document.body.children[0];
   assert.equal(region.children.length, 0, 'Initial load is silent');
-  assert.equal(h.document.body.dataset.view, 'loaded');
-  assert.equal(h.get('timelineProgressBar').style['--progress'], '0');
-  order.status = 'CONFIRMED';
-  await listeners['poll:tick']();
-  assert.equal(region.children.length, 1, 'First poll detects changes from initial load');
-  listeners['order:status_updated']({ order: { ...order } });
-  await listeners['poll:tick']();
-  assert.equal(region.children.length, 1, 'Duplicate deliveries are silent');
-  listeners['order:status_updated']({ order: { id: 2, status: 'READY' } });
-  assert.equal(region.children.length, 1, 'Other orders are ignored');
-  let resolveFetch;
-  pendingFetch = new Promise(resolve => { resolveFetch = resolve; });
-  const poll = listeners['poll:tick']();
-  listeners['order:status_updated']({ order: { id: 1, status: 'READY' } });
-  resolveFetch({ success: true, data: { ...order } });
-  await poll;
-  pendingFetch = null;
-  assert.equal(region.children.length, 2, 'Old poll cannot undo a realtime update');
-  assert.equal(chimes.length, 2);
-  assert.equal(h.document.body.dataset.orderStatus, 'READY');
-  assert.equal(h.get('timelineProgressBar').style['--progress'], '75');
+  assert.equal(trackerHarness.get('displayCurrentStatus').textContent, 'Received');
+  if (mode !== 'unsupported') await trackerHarness.get('notificationBtn').handlers.click();
+  status = 'PREPARING';
+  await trackerHarness.nextPoll();
+  assert.equal(region.children.length, 1);
+  await trackerHarness.nextPoll();
+  assert.equal(region.children.length, 1, 'Unchanged polls are silent');
+  status = 'READY';
+  await trackerHarness.nextPoll();
+  assert.equal(trackerHarness.get('displayCurrentStatus').textContent, 'Out for delivery');
+  assert.equal(region.children.length, 2);
   assert.equal(nativeCount, mode === 'granted' ? 2 : 0);
   region.children[0].children[2].handlers.click();
   assert.equal(region.children.length, 1, 'Pop-ups can be dismissed');
-  order = { ...order, id: 2, status: 'PREPARING' };
-  h.get('orderSearchInput').value = '2';
-  await h.get('orderLookupForm').handlers.submit({ preventDefault() {} });
+
+  let resolveStale;
+  nextResponse = new Promise(resolve => { resolveStale = resolve; });
+  const stale = trackerHarness.nextPoll();
+  trackerHarness.get('orderSearchInput').value = pickupCode;
+  const submit = () => trackerHarness.get('orderLookupForm').handlers.submit({ preventDefault() {} });
+  await submit();
+  assert.equal(trackerHarness.get('displayCurrentStatus').textContent, 'Ready for pickup');
+  resolveStale(Response.json({ data: { status: 'COMPLETED', fulfillment: 'delivery', created_at: time } }));
+  await stale;
+  assert.equal(trackerHarness.get('displayCurrentStatus').textContent, 'Ready for pickup', 'Stale poll cannot overwrite a new order');
   assert.equal(region.children.length, 0, 'Changing orders clears previous alerts');
-  order.status = 'CANCELLED';
-  await listeners['poll:tick']();
-  assert.match(region.children[0].children[0].textContent, /Order #2: Order Cancelled/);
-  h.context.window.kopiClient.getOrder = async () => ({success:false});
-  h.get('orderSearchInput').value = 'missing';
-  await h.get('orderLookupForm').handlers.submit({ preventDefault() {} });
-  assert.equal(h.document.body.dataset.view, 'error');
-  assert.equal(h.get('displayTotalAmount').textContent, '--', 'Missing order clears old receipt');
-  assert.equal(h.get('timelineProgressBar').style['--progress'], '0');
-  assert.equal(h.get('trackerMainCard').attributes['aria-busy'], 'false');
-  h.context.window.kopiClient.getOrder = async () => { throw new Error('network'); };
-  await h.get('orderLookupForm').handlers.submit({ preventDefault() {} });
-  assert.equal(h.get('displayCurrentStatus').textContent, 'UNAVAILABLE');
-  assert.match(h.get('statusMessageBanner').innerHTML, /retry/);
+  trackerHarness.get('orderSearchInput').value = notFound;
+  await submit();
+  assert.equal(trackerHarness.document.body.dataset.view, 'error');
+  assert.equal(trackerHarness.get('copyTrackLinkBtn').disabled, true);
+  assert.equal(trackerHarness.get('timelineProgressBar').style['--progress'], '0');
+  assert.equal(trackerHarness.get('trackerMainCard').attributes['aria-busy'], 'false');
+  trackerHarness.get('orderSearchInput').value = '42';
+  await submit();
+  assert.notEqual(lookups.at(-1), '42');
+  nextResponse = new Response(null, { status: 429, headers: { 'Retry-After': '17' } });
+  trackerHarness.get('orderSearchInput').value = pickupCode;
+  await submit();
+  assert.ok([...trackerHarness.timers.values()].some(timer => timer.delay === 17000));
 }
-console.log('Passed: email validation and checkout blocking, phone input, status pop-ups, permissions, deduplication, polling races, dismissal, and order switching.');
+console.log('Passed: direct and bag checkout isolation, checkout validation, receipt code/copy/print, private tracker updates, race handling, and retry scheduling.');

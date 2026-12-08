@@ -44,8 +44,8 @@ KKEOPI is more than a static landing page. Its repository includes customer-faci
 |---|---|
 | **Coffeehouse Homepage** | Interactive landing page with coffee-inspired visuals and motion |
 | **Digital Menu** | Browse products, categories, and coffee selections |
-| **Ordering Interface** | Customer order flow supported by application logic |
-| **Live Order Tracker** | View order progress and status changes |
+| **Ordering Interface** | Choose pickup or delivery and receive a printable, itemized receipt |
+| **Live Order Tracker** | Follow your own order using the receipt code or QR |
 | **In-Page Notifications** | Dismissible alerts when a tracked order changes status |
 | **Admin Interface** | Administrative pages and server-side order-management functionality |
 | **Gallery** | Visual presentation of the coffeehouse |
@@ -70,10 +70,7 @@ SUBMIT ORDER
 TRACK ORDER STATUS
        │
        ▼
-PENDING → CONFIRMED → PREPARING → READY
-                                    │
-                                    ▼
-                                 COMPLETED
+RECEIVED → PREPARING → READY FOR PICKUP / OUT FOR DELIVERY → COMPLETED
 ```
 
 Orders may also be cancelled through the supported order lifecycle.
@@ -115,8 +112,8 @@ The design aims to make the experience feel less like filling out an online form
 | **Customer Interface** | HTML, CSS, JavaScript |
 | **Application Tooling** | TypeScript, React, Vite |
 | **Styling** | Custom CSS, Bootstrap, Tailwind tooling |
-| **Server** | Node.js, Express |
-| **Real-Time Communication** | WebSockets (`ws`) |
+| **Server** | Vercel Functions; Express for local development |
+| **Live Updates** | Private order polling; separate live menu updates |
 | **Database Integration** | Supabase / PostgreSQL |
 | **Static Deployment** | Vercel configuration |
 | **Development** | Git and npm |
@@ -140,11 +137,14 @@ kopi-site/
 ├── products.js
 │
 ├── order-status.html       # Order tracking
-├── admin.html              # Administration UI
+├── kkeopisecretportal.html # Administration UI
 ├── about.html              # About the coffeehouse
 ├── gallery.html            # Coffeehouse gallery
 │
 ├── assets/                 # Images and browser assets
+├── api/                    # Vercel order and tracking functions
+├── lib/orders.mjs          # Shared server-side order handlers
+├── migrations/             # Supabase schema updates
 ├── public/                 # Public static assets
 ├── src/                    # Application source
 ├── server/                 # Backend and data access
@@ -176,15 +176,12 @@ kopi-site/
    Order Tracking ──────────┘
        │
        ▼
-   Status Updates
+   Code-matched status polling
        │
-       ├── WebSocket events
-       └── Polling fallback
-
-        Supabase / PostgreSQL
+   Server API → Supabase / PostgreSQL
 ```
 
-This is a conceptual overview of the repository's application components. The static Vercel build and Node server have different deployment capabilities.
+Express and Vercel use the same order and tracking handlers.
 
 ---
 
@@ -233,14 +230,14 @@ SUPABASE_URL=
 SUPABASE_ANON_KEY=
 SUPABASE_SERVICE_ROLE_KEY=
 
-ADMIN_USER=
-ADMIN_PASSWORD=
 GOOGLE_CLIENT_ID=
 ```
 
 Other variables are documented in `.env.example`.
 
 **Security:** Never commit real credentials, service-role keys, administrator passwords, or private API keys to the repository. Service-role credentials must remain server-side.
+
+Apply the database migration and set up staff accounts as described in [Deployment Notes](#08--deployment-notes) before testing checkout.
 
 ### 4. Start the development server
 
@@ -259,68 +256,42 @@ http://localhost:3005
 | Command | Purpose |
 |---|---|
 | `npm run dev` | Start the local server with `tsx` |
-| `npm run build` | Build the Vite application and bundled server |
+| `npm run build` | Build the storefront and bundled Express server |
 | `npm run start` | Start the bundled server |
-| `npm run preview` | Preview the Vite build |
+| `npm run preview` | Preview static pages from `npm run build` without the order API |
 | `npm run lint` | Run TypeScript checking |
 | `npm run build:vercel` | Generate the static deployment output |
 
-The repository also provides a simulated order UI regression script:
+Run the order UI and API regression checks without connecting to the hosted database:
 
 ```bash
 node scripts/test-order-ui.mjs
+node scripts/test-private-orders.mjs
 ```
 
 ---
 
 ## 07 / Live Order Tracking
 
-One of KKEOPI's more functional components is the order-status tracking system.
+Checkout attaches an address only for delivery. After a successful order, the receipt shows the accepted items and total, fulfillment method, and a server-generated code. Customers can copy the code, follow the tracking link, scan the QR, or use **Print / Save PDF**. The QR is generated locally in the browser.
 
-The server supports WebSocket connections through:
+The tracking link contains the code in a URL fragment, not in the HTTP request URL. Anyone with the code can see that order's status, so customers should keep the receipt and QR private. The rate-limited lookup returns only the matching order's status, fulfillment method, and order time. It does not return names, addresses, phone numbers, or cart contents.
 
-```text
-/ws
-```
+Status updates appear automatically while the tracker is open and visible. Only signed-in staff can change the status. Older numeric tickets remain available to staff but cannot be looked up on the customer tracker.
 
-The order lifecycle includes:
-
-```text
-PENDING
-   ↓
-CONFIRMED
-   ↓
-PREPARING
-   ↓
-READY
-   ↓
-COMPLETED
-```
-
-`CANCELLED` is a separate supported status.
-
-### Status notifications
-
-The notification system supports in-page alerts when the selected order changes state.
-
-Its documented behavior includes:
-
-- WebSocket-driven status updates
-- Polling as a fallback mechanism
-- Dismissible on-page alerts
-- Duplicate-notification prevention
-- Order-specific tracking
-- Optional browser notification permission
-
-**Important limitation:** Browser-closed push notifications are not implemented. The tracking page must remain open for in-page alerts, and real-time updates depend on the relevant backend connection.
-
-See [NOTIFICATIONS.md](./NOTIFICATIONS.md) for technical details.
+See [NOTIFICATIONS.md](./NOTIFICATIONS.md) for polling and alert behavior.
 
 ---
 
 ## 08 / Deployment Notes
 
-KKEOPI includes a Vercel configuration for static deployment.
+Vercel serves the static storefront and runs the Node handlers in `api/` separately. The full Express or WebSocket server isn't required for ordering or tracking.
+
+1. Back up the existing Supabase database and rehearse [`migrations/001-private-orders.sql`](./migrations/001-private-orders.sql) against a staging copy. Verify the `public` tables and order ID sequences match the repo schema; review any custom order views, RPCs, publications, or policies for browser access. Never rerun [`supabase_schema.sql`](./supabase_schema.sql) on an existing shop: its seed upsert can overwrite menu edits. Use it only for a fresh project.
+2. In **Vercel > Project Settings > Environment Variables**, add all three variables from the same Supabase project: `SUPABASE_URL` (HTTPS project root), `SUPABASE_ANON_KEY` (public anon or publishable key), and `SUPABASE_SERVICE_ROLE_KEY` (mark Sensitive; use a secret or legacy service-role key). Keep Vercel system variables enabled, and use separate staging credentials for Preview. Only the URL and public key are copied to `config.js`.
+3. Set up [staff sign-in](#staff-sign-in) before releasing.
+4. Once authorized, apply the migration and release together in a maintenance window. The migration is transactional and retains existing rows, but intentionally breaks the old frontend's direct order access. Do not restore public order policies as a rollback. If using Supabase Realtime, include `public.products` only, not order tables; visible menus also poll every 15 seconds.
+5. Verify pickup and delivery receipts, scan a QR, test a staff status change, and confirm public and customer order reads/writes are denied. Edit a test product as staff and check a separate customer session updates without reload.
 
 The repository's deployment script:
 
@@ -328,15 +299,14 @@ The repository's deployment script:
 npm run build:vercel
 ```
 
-Generates an allowlisted static output directory.
+The build creates the allowlisted `dist/` static output, including the browser QR encoder. Private environment files, SQL, and server source are not copied there. Serving `dist/` alone doesn't provide the order APIs.
 
-The static export excludes private environment files, server bundles, SQL files, and backend source.
+### Staff Sign-In
 
-**Static deployment is not equivalent to deploying the full Express/WebSocket application.**
+Open `/kkeopisecretportal` directly or, on a customer page, hold **Ctrl + A + S + D** together. The shortcut only reveals the sign-in screen; staff credentials and server-side authorization are still required.
 
-Features relying on server-side routes or real-time socket services require compatible backend hosting and configuration. Database-backed features also require correct Supabase authorization and access policies.
-
-Before deploying publicly, verify authentication, database access rules, credential handling, and order-management security.
+- **Owner username (no Supabase Auth account required):** Set `ADMIN_USER` to your existing username and `ADMIN_PASSWORD` to a new unique password of 16–256 characters. For Vercel, add them in **Project Settings → Environment Variables** and mark the password **Sensitive**. Locally, put them in the git-ignored `.env` and restart `npm run dev`. Then enter the username and new password at `/kkeopisecretportal`. The order migration and server-only Supabase key are required for the login rate limit; no additional migration is needed. Do not reuse any password previously shared or stored in frontend configuration.
+- **Individual staff accounts:** Create confirmed email/password users in Supabase Auth and set `app_metadata.role` to `staff` or `admin` through the Auth Admin API. Staff use their email and password at `/kkeopisecretportal` and must sign in again after a role change. Neither `user_metadata` nor the public profile table grants staff access.
 
 ---
 

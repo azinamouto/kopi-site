@@ -80,12 +80,16 @@ export default defineConfig(() => {
           products: path.resolve(__dirname, 'products.html'),
           about: path.resolve(__dirname, 'about.html'),
           gallery: path.resolve(__dirname, 'gallery.html'),
-          admin: path.resolve(__dirname, 'admin.html'),
+          admin: path.resolve(__dirname, 'kkeopisecretportal.html'),
           orderStatus: path.resolve(__dirname, 'order-status.html'),
         },
       },
     },
     server: {
+      fs: {
+        deny: ['.env', '.env.*', '*.{crt,pem}', '**/.git/**', '**/data/**', '**/migrations/**',
+          '**/lib/orders.mjs', '**/server/**', '**/server.ts', '**/laravel/**', '**/supabase_schema.sql'],
+      },
       // HMR is disabled in AI Studio via DISABLE_HMR env var.
       // Do not modifyâfile watching is disabled to prevent flickering during agent edits.
       hmr: process.env.DISABLE_HMR !== 'true',

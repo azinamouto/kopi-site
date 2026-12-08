@@ -5,6 +5,7 @@
   "outputDirectory": "dist",
   "installCommand": "",
   "rewrites": [
-    { "source": "/", "destination": "/KKEOPI.html" }
+    { "source": "/", "destination": "/KKEOPI.html" },
+    { "source": "/kkeopisecretportal", "destination": "/kkeopisecretportal.html" }
   ]
 }

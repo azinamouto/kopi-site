@@ -43,7 +43,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   const adminNavbar = document.getElementById('adminNavbar');
   const adminWorkspace = document.getElementById('adminWorkspace');
   const adminLoginForm = document.getElementById('adminLoginForm');
-  const adminLoginEmail = document.getElementById('adminLoginEmail');
+  const adminLoginUsername = document.getElementById('adminLoginUsername');
   const adminLoginPassword = document.getElementById('adminLoginPassword');
   const adminLoginError = document.getElementById('adminLoginError');
   const adminLoginSubmitBtn = document.getElementById('adminLoginSubmitBtn');
@@ -64,7 +64,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   function showLoginError(message) {
     if (!adminLoginError) return;
-    adminLoginError.textContent = message || 'Invalid email or password.';
+    adminLoginError.textContent = message || 'Invalid username, email, or password.';
     adminLoginError.classList.remove('d-none');
   }
 
@@ -149,6 +149,14 @@ document.addEventListener('DOMContentLoaded', async () => {
       .replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;')
       .replace(/'/g, '&#039;');
+  }
+
+  function orderStatusLabel(order) {
+    return ({
+      PENDING: 'Received', CONFIRMED: 'Received', PREPARING: 'Preparing',
+      READY: order.fulfillment === 'delivery' ? 'Out for delivery' : 'Ready for pickup',
+      COMPLETED: 'Completed', CANCELLED: 'Cancelled',
+    })[order.status] || order.status;
   }
 
   function formatTime(isoStr) {
@@ -259,6 +267,9 @@ document.addEventListener('DOMContentLoaded', async () => {
   function openTicketModal(order) {
     if (!thermalTicketContent) return;
     const dt = new Date(order.created_at);
+    const address = order.delivery_address;
+    const deliveryLines = address ? [address.mobile, address.street, [address.barangay, address.city].filter(Boolean).join(', '),
+      address.landmark && `Landmark: ${address.landmark}`, address.rider_notes && `Rider notes: ${address.rider_notes}`].filter(Boolean) : [];
     const itemsHtml = (order.items || [])
       .map(
         (it) => `
@@ -273,10 +284,14 @@ document.addEventListener('DOMContentLoaded', async () => {
     thermalTicketContent.innerHTML = `
       <div class="text-center pb-2 mb-2" style="border-bottom: 1px dashed #968F85;">
         <div class="fw-bold" style="font-size: 0.9rem; letter-spacing: 0.08em;">KKEOPI ESPRESSO BAR</div>
-        <div class="text-muted" style="font-size: 0.68rem;">Ticket #${escapeHtml(order.id)} · ${escapeHtml(order.status)}</div>
+        <div class="text-muted" style="font-size: 0.68rem;">Ticket #${escapeHtml(order.id)} · ${escapeHtml(orderStatusLabel(order))}</div>
       </div>
       <div class="mb-2" style="font-size: 0.72rem;">
         <div><strong>Customer:</strong> ${escapeHtml(order.customer_name || 'Guest')}</div>
+        <div><strong>Order type:</strong> ${order.fulfillment === 'delivery' ? 'Delivery' : 'Pickup'}</div>
+        ${order.payment_method ? `<div><strong>Payment:</strong> ${escapeHtml(order.payment_method)}</div>` : ''}
+        ${order.contact_phone ? `<div><strong>Mobile:</strong> ${escapeHtml(order.contact_phone)}</div>` : ''}
+        ${deliveryLines.length ? `<div class="mt-1"><strong>Delivery address:</strong><br>${deliveryLines.map(escapeHtml).join('<br>')}</div>` : ''}
         <div><strong>Time:</strong> ${isNaN(dt.getTime()) ? '--' : dt.toLocaleString()}</div>
       </div>
       <div class="my-2">
@@ -309,7 +324,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (!wsLiveIndicator || !wsStatusText) return;
     if (connected) {
       wsLiveIndicator.className = 'live-indicator bg-success';
-      wsStatusText.textContent = 'Supabase Live';
+      wsStatusText.textContent = 'Auto-sync on';
     } else {
       wsLiveIndicator.className = 'live-indicator bg-warning';
       wsStatusText.textContent = 'Syncing...';
@@ -382,9 +397,10 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
 
     client.on('poll:tick', async () => {
-      if (!isAuthenticated()) return;
+      if (!isAuthenticated() || document.hidden) return;
       try {
         const res = await client.getOrders();
+        if (!isAuthenticated()) return;
         if (res && res.success && Array.isArray(res.data)) {
           const existingIds = new Set(allOrders.map((o) => String(o.id)));
           const newOrders = res.data.filter((o) => !existingIds.has(String(o.id)));
@@ -508,6 +524,7 @@ document.addEventListener('DOMContentLoaded', async () => {
               <span class="mono-num fw-bold">#${escapeHtml(order.id)}</span>
               <span class="text-muted"> · </span>
               <span class="fw-semibold">${escapeHtml(order.customer_name || 'Guest')}</span>
+              <div class="text-muted small">${order.fulfillment === 'delivery' ? 'Delivery' : 'Pickup'}</div>
             </div>
             <span class="mono-num text-muted" style="font-size: 0.7rem;">${escapeHtml(elapsed)}</span>
           </div>
@@ -543,7 +560,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (kdsColPreparing) {
       kdsColPreparing.innerHTML =
         prepList
-          .map((o) => buildKdsTicketHtml(o, 'READY', 'Mark Ready →', 'btn-success'))
+          .map((order) => buildKdsTicketHtml(order, 'READY', order.fulfillment === 'delivery' ? 'Send out for delivery →' : 'Mark Ready →', 'btn-success'))
           .join('') || '<div class="text-muted small py-3 text-center">Espresso bar clear</div>';
     }
     if (kdsColReady) {
@@ -652,7 +669,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         } else if (order.status === 'PREPARING') {
           actionButtons = `
             <button class="btn-success py-1 px-2 status-action-btn" data-id="${order.id}" data-status="READY">
-              Mark Ready
+              ${order.fulfillment === 'delivery' ? 'Send out for delivery' : 'Mark ready for pickup'}
             </button>
           `;
         } else if (order.status === 'READY') {
@@ -663,15 +680,7 @@ document.addEventListener('DOMContentLoaded', async () => {
           `;
         }
 
-        const statusSelect = `
-          <select class="form-select py-1 px-2 status-select-dropdown" data-id="${order.id}" style="width: auto; font-size: 0.74rem;">
-            <option value="PENDING" ${order.status === 'PENDING' ? 'selected' : ''}>Pending</option>
-            <option value="PREPARING" ${order.status === 'PREPARING' ? 'selected' : ''}>Preparing</option>
-            <option value="READY" ${order.status === 'READY' ? 'selected' : ''}>Ready</option>
-            <option value="COMPLETED" ${order.status === 'COMPLETED' ? 'selected' : ''}>Completed</option>
-            <option value="CANCELLED" ${order.status === 'CANCELLED' ? 'selected' : ''}>Cancelled</option>
-          </select>
-        `;
+        const cancelButton = actionButtons ? `<button type="button" class="btn-dirty py-1 px-2 status-action-btn" data-id="${order.id}" data-status="CANCELLED">Cancel</button>` : '';
 
         return `
           <tr id="order-row-${order.id}">
@@ -681,6 +690,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             </td>
             <td>
               <div class="fw-semibold">${escapeHtml(order.customer_name || 'Customer')}</div>
+              <div class="text-muted small">${order.fulfillment === 'delivery' ? 'Delivery' : 'Pickup'}</div>
               ${order.customer_email ? `<div class="text-muted" style="font-size: 0.72rem;">${escapeHtml(order.customer_email)}</div>` : ''}
               ${
                 order.notes
@@ -696,7 +706,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             </td>
             <td>
               <span class="status-inline status-${String(order.status || 'pending').toLowerCase()}">
-                ${escapeHtml(order.status)}
+                ${escapeHtml(orderStatusLabel(order))}
               </span>
             </td>
             <td class="text-end">
@@ -705,7 +715,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                   <i class="fa-solid fa-receipt"></i>
                 </button>
                 ${actionButtons}
-                ${statusSelect}
+                ${cancelButton}
               </div>
             </td>
           </tr>
@@ -719,12 +729,6 @@ document.addEventListener('DOMContentLoaded', async () => {
       });
     });
 
-    ordersTableBody.querySelectorAll('.status-select-dropdown').forEach((sel) => {
-      sel.addEventListener('change', async (e) => {
-        await updateStatus(sel.dataset.id, e.target.value, sel);
-      });
-    });
-
     ordersTableBody.querySelectorAll('.open-ticket-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
         const ord = allOrders.find((o) => String(o.id) === String(btn.dataset.id));
@@ -734,15 +738,17 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
 
   async function updateStatus(orderId, newStatus, triggerEl) {
+    if (newStatus === 'CANCELLED' && !window.confirm('Cancel this order?')) return;
     if (triggerEl) triggerEl.disabled = true;
     try {
       const res = await client.updateOrderStatus(orderId, newStatus);
+      if (!isAuthenticated()) return;
       if (res.success) {
         const idx = allOrders.findIndex((o) => String(o.id) === String(orderId));
         if (idx !== -1) {
-          allOrders[idx].status = newStatus;
+          allOrders[idx] = res.data;
         }
-        notifyToast(`Order #${orderId} → ${newStatus}`);
+        notifyToast(`Order #${orderId} → ${orderStatusLabel(res.data)}`);
         updateSummaryStats();
         renderOrders();
       } else {
@@ -1092,12 +1098,12 @@ document.addEventListener('DOMContentLoaded', async () => {
       e.preventDefault();
       hideLoginError();
 
-      const email = adminLoginEmail ? adminLoginEmail.value.trim() : '';
+      const username = adminLoginUsername ? adminLoginUsername.value.trim() : '';
       const password = adminLoginPassword ? adminLoginPassword.value : '';
 
-      if (!email || !password) {
-        showLoginError('Please enter both email and password.');
-        if (!email && adminLoginEmail) adminLoginEmail.focus();
+      if (!username || !password) {
+        showLoginError('Enter your username or staff email and password.');
+        if (!username && adminLoginUsername) adminLoginUsername.focus();
         else if (adminLoginPassword) adminLoginPassword.focus();
         return;
       }
@@ -1112,7 +1118,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         if (!client || typeof client.adminLogin !== 'function') {
           throw new Error('Authentication client unavailable.');
         }
-        await client.adminLogin(email, password);
+        await client.adminLogin(username, password);
         if (adminLoginPassword) {
           adminLoginPassword.value = '';
           adminLoginPassword.type = 'password';
@@ -1123,7 +1129,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         }
         await unlockAndLoadAdminConsole();
       } catch (err) {
-        showLoginError(err?.message || 'Invalid email or password.');
+        showLoginError(err?.message || 'Could not sign in. Please try again.');
         if (adminLoginPassword) {
           adminLoginPassword.focus();
           adminLoginPassword.select();
@@ -1137,16 +1143,21 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
   }
 
-  function performAdminSignOut() {
+  async function performAdminSignOut() {
     if (signOutConfirmModal) signOutConfirmModal.hide();
     if (client && typeof client.adminLogout === 'function') {
-      client.adminLogout();
+      try {
+        await client.adminLogout();
+      } catch {
+        notifyToast('Could not sign out. Please try again.');
+        return;
+      }
     }
     resetAdminConsoleData();
     hideLoginError();
     setAuthView(false);
     if (adminLoginPassword) adminLoginPassword.value = '';
-    if (adminLoginEmail) adminLoginEmail.focus();
+    if (adminLoginUsername) adminLoginUsername.focus();
   }
 
   if (adminLogoutBtn) {
@@ -1163,10 +1174,11 @@ document.addEventListener('DOMContentLoaded', async () => {
     confirmSignOutBtn.addEventListener('click', performAdminSignOut);
   }
 
+  await client?.restoreAdminSession();
   if (isAuthenticated()) {
     await unlockAndLoadAdminConsole();
   } else {
     setAuthView(false);
-    if (adminLoginEmail) adminLoginEmail.focus();
+    if (adminLoginUsername) adminLoginUsername.focus();
   }
 });

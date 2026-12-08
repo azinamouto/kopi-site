@@ -1,3 +1,34 @@
+// Hold Ctrl and press A, S, D together to open the staff sign-in page.
+(() => {
+  const held = new Set();
+  const reset = () => held.clear();
+
+  document.addEventListener('keydown', event => {
+    if (!event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) {
+      reset();
+      return;
+    }
+    if (event.target.closest?.('input, textarea, select, [contenteditable="true"]')) return;
+
+    const key = event.key.toLowerCase();
+    if (!['a', 's', 'd'].includes(key)) return;
+    if (key === 's' && held.has('a')) event.preventDefault();
+    if (key === 'd' && held.has('a') && held.has('s')) {
+      event.preventDefault();
+      window.location.assign('/kkeopisecretportal');
+      reset();
+      return;
+    }
+    held.add(key);
+  }, true);
+
+  document.addEventListener('keyup', event => {
+    if (event.key === 'Control') reset();
+    else held.delete(event.key.toLowerCase());
+  }, true);
+  window.addEventListener('blur', reset);
+})();
+
 // Keyboard-friendly dialogs, with focus restored to the control that opened them.
 document.addEventListener('DOMContentLoaded', () => {
   const dialogs = [...document.querySelectorAll('.checkout-modal, .customizer-modal')];

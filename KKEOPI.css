@@ -1189,30 +1189,6 @@ body.kkeopi-home { --cream:#FFF4E8; --latte:#E8C7A3; --caramel:#C87944; --espres
   .kkeopi-home .hero-art { max-width:390px; margin:20px auto 60px; }
 }
 
-/* Discreet staff access, outside customer navigation. */
-.kkeopi-home .footer-staff-link {
-  position:relative;
-  display:flex;
-  align-items:center;
-  justify-content:center;
-  width:44px;
-  height:44px;
-  margin:0 24px 0 auto;
-  color:#d5af83;
-  font-size:12px;
-  text-decoration:none;
-  border-radius:50%;
-}
-.kkeopi-home .footer-staff-link:hover,
-.kkeopi-home .footer-staff-link:focus-visible {
-  color:#fff5e9;
-  background:rgba(255,245,233,.1);
-}
-.kkeopi-home .footer-staff-link:focus-visible {
-  outline:2px solid currentColor;
-  outline-offset:3px;
-}
-
 /* Scroll-driven coffee story; GSAP owns transforms while this scene is active. */
 .kkeopi-home {
   --coffee-wave-espresso:#3A241E;

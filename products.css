@@ -2141,3 +2141,73 @@ html, body {
 @media (prefers-reduced-motion: reduce) {
     .clay-menu.ordering-page .cart-card:hover, .clay-menu.ordering-page .cart-card:hover img { transform: none; }
 }
+
+/* Ordering flow */
+.clay-menu.ordering-page .cart-actions { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
+.clay-menu.ordering-page .customize-trigger-btn { grid-column: 1 / -1; width: 100%; height: 40px; gap: 8px; border-radius: 14px; }
+.clay-menu.ordering-page .add-btn, .clay-menu.ordering-page .buy-now-btn { grid-column: auto; min-height: 48px; border-radius: 15px; font-size: 14px; text-decoration: none; }
+.clay-menu.ordering-page .add-btn { background: transparent; color: #563825; border: 1.5px solid #805238; box-shadow: none; }
+.clay-menu.ordering-page .buy-now-btn { background: linear-gradient(160deg, #805238, #573522); color: #fffaf2; border: 1px solid #65402b; box-shadow: 0 5px 12px #57352224; }
+.favorites-trigger { border: 1px solid #d8c4ad; background: #fff9f0; color: #65412d; border-radius: 15px; padding: 10px 14px; min-height: 48px; font-weight: 700; cursor: pointer; }
+.favorites-trigger i { margin-right: 5px; }
+.bag-backdrop { position: fixed; inset: 0; background: #26160e73; z-index: 1000; opacity: 0; visibility: hidden; transition: opacity .2s; }
+.bag-backdrop.open { opacity: 1; visibility: visible; }
+.bag-panel { position: fixed; z-index: 1001; right: 0; top: 0; bottom: 0; width: min(490px, 100vw); background: #fffaf3; box-shadow: -16px 0 48px #2c190e30; display: flex; flex-direction: column; transform: translateX(100%); visibility: hidden; transition: transform .25s, visibility .25s; }
+.bag-panel.open { transform: translateX(0); visibility: visible; }
+.bag-panel-body { padding: 24px; overflow-y: auto; flex: 1; }
+.bag-panel-body h3, .checkout-summary h3 { font-family: 'Cormorant Garamond', Georgia, serif; font-size: 26px; color: #3f291e; }
+.bag-panel-footer { padding: 20px 24px max(20px, env(safe-area-inset-bottom)); border-top: 1px solid #e3d3c0; display: grid; gap: 12px; background: #fffaf3; }
+.bag-panel-footer .summary-line { font-size: 15px; }
+.bag-panel-footer .confirm-pay-btn:disabled { opacity: .5; cursor: not-allowed; }
+.bag-panel .cart-items-list { max-height: none; gap: 14px; margin-top: 18px; }
+.bag-panel .cart-item-row { padding: 15px; }
+.bag-panel .item-thumb-col img { width: 64px; height: 64px; }
+.bag-panel .item-details .item-name { font-size: 16px; }
+.bag-panel .item-details .item-customs { font-size: 13px; }
+.bag-panel .item-qty-pill button { width: 40px; height: 40px; font-size: 13px; }
+.bag-panel .item-qty-pill span { font-size: 14px; }
+.checkout-modal-backdrop { background: #26160e73; backdrop-filter: none; -webkit-backdrop-filter: none; }
+.checkout-modal { width: min(1080px, 96vw); max-height: min(92dvh, 980px); background: #fffaf3; }
+.checkout-view { max-height: min(92dvh, 980px); }
+.checkout-modal .modal-body { padding: 28px 32px; overflow-y: auto; display: block; }
+.checkout-columns { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(300px, .85fr); gap: 36px; align-items: start; }
+.checkout-details { display: grid; gap: 28px; min-width: 0; }
+.checkout-summary { position: sticky; top: 0; min-width: 0; background: #f7efe3; border: 1px solid #e7d9c8; border-radius: 20px; padding: 24px; }
+.checkout-summary h3 { margin: 0 0 16px; }
+.checkout-summary-item { display: grid; grid-template-columns: 54px minmax(0,1fr) auto; align-items: start; gap: 12px; padding: 12px 0; border-bottom: 1px solid #e3d3c0; color: #3f291e; }
+.checkout-summary-item img { width: 54px; height: 54px; object-fit: cover; border-radius: 12px; }
+.checkout-summary-item div { display: grid; gap: 3px; min-width: 0; }
+.checkout-summary-item strong { font-size: 15px; }
+.checkout-summary-item span, .checkout-summary-item small { font-size: 12px; color: #705746; line-height: 1.4; }
+.checkout-summary-item b { font-size: 14px; white-space: nowrap; }
+.checkout-summary .price-summary-section { margin-top: 20px; padding: 0; border: 0; background: transparent; }
+.checkout-modal .modal-section h3 { font-size: 19px; text-transform: none; letter-spacing: 0; }
+.option-group-heading { font-size: 14px; margin: 15px 0 8px; color: #65412d; }
+.checkout-modal .dining-options, .checkout-modal .payment-methods-grid { gap: 12px; }
+.checkout-modal .option-pill, .checkout-modal .payment-pill { min-height: 62px; padding: 14px; font-size: 15px; border-radius: 15px; }
+.checkout-modal .payment-methods-grid { grid-template-columns: 1fr; }
+.checkout-modal .payment-pill { flex-direction: row; text-align: left; }
+.payment-pill:not(.active) .pay-desc { display: none; }
+.checkout-modal .pay-name { font-size: 15px; }
+.checkout-modal .pay-desc { font-size: 13px; }
+.checkout-modal .input-field label { font-size: 14px; }
+.checkout-modal .input-field input, .checkout-modal .input-field textarea { min-height: 46px; font-size: 15px; padding: 10px 12px; }
+.checkout-modal .summary-line { font-size: 15px; padding: 5px 0; }
+.checkout-modal .summary-line.total-line { font-size: 20px; }
+.checkout-modal .modal-footer { display: flex; align-items: center; justify-content: flex-end; gap: 20px; padding: 18px 32px; }
+.checkout-modal .confirm-pay-btn { width: min(360px, 100%); min-height: 52px; }
+.checkout-modal .modal-close-btn, .bag-panel .modal-close-btn { width: 44px; height: 44px; }
+.payment-pill[hidden], [hidden] { display: none !important; }
+@media (max-width: 720px) {
+    .checkout-modal { inset: 0; width: 100%; max-height: 100dvh; border-radius: 0; transform: translateY(100%); }
+    .checkout-modal.open { transform: none; }
+    .checkout-view { max-height: 100dvh; }
+    .checkout-modal .modal-body { padding: 22px 18px 120px; }
+    .checkout-columns { display: flex; flex-direction: column; gap: 28px; }
+    .checkout-details, .checkout-summary { width: 100%; }
+    .checkout-summary { position: static; }
+    .checkout-modal .modal-footer { position: sticky; bottom: 0; padding: 12px 18px max(12px, env(safe-area-inset-bottom)); background: #fffaf3; box-shadow: 0 -8px 24px #2c190e12; }
+    .checkout-modal .modal-footer .continue-shopping { display: none; }
+    .checkout-modal .confirm-pay-btn { width: 100%; }
+    .bag-panel-body { padding: 18px; }
+}

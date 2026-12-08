@@ -78,34 +78,26 @@ DROP POLICY IF EXISTS "Allow public read of products" ON products;
 CREATE POLICY "Allow public read of products" ON products FOR SELECT USING (true);
 
 DROP POLICY IF EXISTS "Allow modify products" ON products;
-CREATE POLICY "Allow modify products" ON products FOR ALL USING (true) WITH CHECK (true);
 
 -- Orders RLS
 DROP POLICY IF EXISTS "Allow read orders" ON orders;
-CREATE POLICY "Allow read orders" ON orders FOR SELECT USING (true);
 
 DROP POLICY IF EXISTS "Allow insert orders" ON orders;
-CREATE POLICY "Allow insert orders" ON orders FOR INSERT WITH CHECK (true);
 
 DROP POLICY IF EXISTS "Allow update orders" ON orders;
-CREATE POLICY "Allow update orders" ON orders FOR UPDATE USING (true);
 
 -- Order Items RLS
 DROP POLICY IF EXISTS "Allow read order items" ON order_items;
-CREATE POLICY "Allow read order items" ON order_items FOR SELECT USING (true);
 
 DROP POLICY IF EXISTS "Allow insert order items" ON order_items;
-CREATE POLICY "Allow insert order items" ON order_items FOR INSERT WITH CHECK (true);
+REVOKE ALL ON orders, order_items FROM PUBLIC, anon, authenticated;
 
 -- Users RLS
 DROP POLICY IF EXISTS "Allow read users" ON users;
-CREATE POLICY "Allow read users" ON users FOR SELECT USING (true);
 
 DROP POLICY IF EXISTS "Allow insert users" ON users;
-CREATE POLICY "Allow insert users" ON users FOR INSERT WITH CHECK (true);
 
 DROP POLICY IF EXISTS "Allow update users" ON users;
-CREATE POLICY "Allow update users" ON users FOR UPDATE USING (true);
 
 -- =========================================================
 -- INITIAL MENU SEED DATA (KKEOPI Coffee & Pastries)
