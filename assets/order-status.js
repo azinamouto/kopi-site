@@ -1,7 +1,6 @@
 document.addEventListener('DOMContentLoaded', async () => {
   const byId = id => document.getElementById(id);
   const field = byId('orderSearchInput');
-  const contactField = byId('lookupContact');
   const main = byId('trackerMainCard');
   const banner = byId('statusMessageBanner');
   const codeHint = byId('codeHint');
@@ -145,7 +144,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         manualLookup = null;
         order = null;
         window.history.replaceState(null, '', trackingUrl());
-        render('Not found', 'No matching receipt. Check your passcode. On another device, add your checkout contact or open your private receipt link.', 'error');
+        render('Not found', 'No matching receipt. Check your passcode or open your private receipt link.', 'error');
         field.setAttribute('aria-invalid', 'true');
         syncLabel.textContent = 'No active order';
         return;
@@ -168,8 +167,6 @@ document.addEventListener('DOMContentLoaded', async () => {
         if (!codePattern.test(token || '')) throw new Error('Tracking unavailable');
         code = token;
         manualLookup = null;
-        contactField.value = '';
-        byId('recoveryOptions').open = false;
         window.history.replaceState(null, '', trackingUrl());
       }
       const previousStatus = order?.status;
@@ -210,9 +207,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     byId('copyLinkText').textContent = 'Copy link';
     const candidate = value.trim().normalize('NFC');
     code = codePattern.test(candidate) ? candidate : '';
-    const contact = byId('recoveryOptions').open ? contactField.value.trim() : '';
     manualLookup = !code && candidate.length <= 8 && /^[\p{L}\p{M}\p{N} _-]+$/u.test(candidate)
-      ? { code: candidate, ...(contact && { contact }) } : null;
+      ? { code: candidate } : null;
     field.setAttribute('aria-invalid', String(Boolean(candidate && !code && !manualLookup)));
     if (!code && !manualLookup) {
       render(candidate ? 'Check the code' : 'Waiting', 'Enter your 1–8 character passcode or the full code from an older receipt.', candidate ? 'error' : 'idle');

@@ -211,6 +211,8 @@ address.sync();
 assert.equal(checkout.get('deliveryAddressCard').hidden, true);
 
 const tracker = await readFile(new URL('../assets/order-status.js', import.meta.url), 'utf8');
+const trackerMarkup = await readFile(new URL('../order-status.html', import.meta.url), 'utf8');
+assert.doesNotMatch(trackerMarkup, /On another device or browser\?|lookupContact|recoveryOptions/);
 const deliveryCode = 'd'.repeat(32);
 const pickupCode = 'p'.repeat(32);
 const notFound = 'z'.repeat(32);
@@ -314,29 +316,24 @@ for (const mode of ['unsupported', 'denied', 'granted', 'constructor-fails']) {
   await submit();
   assert.ok([...trackerHarness.timers.values()].some(timer => timer.delay === 17000));
 }
-for (const contact of ['', 'guest@example.org']) {
-  const manual = harness();
-  const urls = [];
-  const requests = [];
-  manual.context.window.history.replaceState = (_state, _title, url) => urls.push(url);
-  manual.context.fetch = async (path, options) => {
-    assert.equal(path, 'api/track-order');
-    requests.push({ body: JSON.parse(options.body), credentials: options.credentials });
-    return Response.json({ data: { status: 'PENDING', fulfillment: 'pickup', created_at: time }, tracking_token: pickupCode });
-  };
-  vm.runInContext(tracker, manual.context);
-  await manual.document.handlers.DOMContentLoaded();
-  manual.get('orderSearchInput').value = 'minji';
-  manual.get('recoveryOptions').open = Boolean(contact);
-  manual.get('lookupContact').value = contact;
-  await manual.get('orderLookupForm').handlers.submit({ preventDefault() {} });
-  await manual.nextPoll();
-  assert.deepEqual(requests, [{ body: { code: 'minji', ...(contact && { contact }) }, credentials: 'same-origin' },
-    { body: { code: pickupCode }, credentials: 'omit' }]);
-  assert.equal(manual.get('lookupContact').value, '');
-  assert.doesNotMatch(urls.join(' '), /minji|guest/i);
-  assert.equal(new URL(urls.at(-1)).hash, '#code=' + pickupCode);
-}
+const manual = harness();
+const urls = [];
+const requests = [];
+manual.context.window.history.replaceState = (_state, _title, url) => urls.push(url);
+manual.context.fetch = async (path, options) => {
+  assert.equal(path, 'api/track-order');
+  requests.push({ body: JSON.parse(options.body), credentials: options.credentials });
+  return Response.json({ data: { status: 'PENDING', fulfillment: 'pickup', created_at: time }, tracking_token: pickupCode });
+};
+vm.runInContext(tracker, manual.context);
+await manual.document.handlers.DOMContentLoaded();
+manual.get('orderSearchInput').value = 'minji';
+await manual.get('orderLookupForm').handlers.submit({ preventDefault() {} });
+await manual.nextPoll();
+assert.deepEqual(requests, [{ body: { code: 'minji' }, credentials: 'same-origin' },
+  { body: { code: pickupCode }, credentials: 'omit' }]);
+assert.doesNotMatch(urls.join(' '), /minji/i);
+assert.equal(new URL(urls.at(-1)).hash, '#code=' + pickupCode);
 const menu = harness();
 const grid = new Element();
 const apiProduct = { id: 'house', name: 'House Latte', price: 120, category: 'Coffee', is_available: true };

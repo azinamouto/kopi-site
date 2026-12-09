@@ -59,12 +59,6 @@ body.tracker-page {
 .track-button, .order-notification button { padding: .55rem 1.05rem; color: white; background: var(--roast); border: 1px solid #65412f; box-shadow: inset 0 1px #ffffff26, 0 2px 0 #462d21; }
 .lookup-panel .field-hint { margin-top: .45rem; color: var(--muted); font-size: .8125rem; }
 [data-view="error"] #codeHint { color: var(--state-ink); font-weight: 600; }
-.lookup-panel details { margin-top: .45rem; }
-.lookup-panel summary { width: fit-content; max-width: 100%; min-height: 44px; display: flex; align-items: center; gap: .65rem; list-style: none; color: var(--roast); font-size: .9rem; font-weight: 700; }
-.lookup-panel summary::-webkit-details-marker { display: none; }
-.lookup-panel summary::after { content: ''; width: .5rem; height: .5rem; border: solid currentColor; border-width: 0 1.6px 1.6px 0; transform: translateY(-2px) rotate(45deg); transition: transform .2s; }
-.lookup-panel details[open] summary::after { transform: translateY(2px) rotate(225deg); }
-.recovery-fields { padding: .75rem; background: #f8f3eb; border-radius: .7rem; }
 .alert-settings { margin-top: auto; padding-top: .9rem; border-top: 1px dashed #cfbdab; flex-wrap: wrap; gap: .45rem; }
 .tracker-page .quiet-button { max-width: 100%; padding: .5rem .75rem; border: 1px solid var(--line); background: transparent; color: var(--muted); font-size: .8125rem; font-weight: 600; }
 .quiet-button .ui-icon, .sync-time .ui-icon, .tracker-footnote p .ui-icon { width: 1rem; height: 1rem; }
@@ -113,7 +107,7 @@ body.tracker-page:is([data-order-status="CANCELLED"], [data-view="error"]) { --s
 @media (hover: hover) {
   .top-nav-links a:hover, .quiet-button:not(:disabled):hover { color: var(--ink); background: #f5ecdf; }
   .track-button:hover, .order-link:hover { background: #503122; }
-  .tracker-footnote a:hover, .lookup-panel summary:hover { text-decoration: underline; text-underline-offset: .2em; }
+  .tracker-footnote a:hover { text-decoration: underline; text-underline-offset: .2em; }
 }
 @media (max-width: 52rem) {
   .tracker-grid { grid-template-columns: 1fr; }
