@@ -640,6 +640,7 @@ function initMobileNavDrawer() {
 
     if (mobileBtn) mobileBtn.addEventListener("click", openDrawer);
     if (drawerClose) drawerClose.addEventListener("click", closeDrawer);
+    drawer?.querySelector('.connect-drawer-link')?.addEventListener('click', closeDrawer);
     if (backdrop) backdrop.addEventListener("click", closeDrawer);
 
     document.addEventListener("keydown", (e) => {
@@ -1332,6 +1333,8 @@ document.addEventListener('DOMContentLoaded', () => {
         drawer.inert = !open;
         trigger.setAttribute('aria-expanded', String(open));
         document.querySelector('.home-main').inert = open;
+        const contact = document.querySelector('.home-connect');
+        if (contact) contact.inert = open;
         document.querySelector('.coffee-footer').inert = open;
         document.querySelector('.liquid-nav').inert = open;
         if (open) {

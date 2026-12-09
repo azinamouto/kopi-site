@@ -8,6 +8,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   const syncLabel = byId('liveSyncTimestamp');
   const copyButton = byId('copyTrackLinkBtn');
   const audioButton = byId('trackerAudioBtn');
+  const vibrationButton = byId('trackerVibrationBtn');
   const notificationButton = byId('notificationBtn');
   const notices = document.createElement('div');
   notices.className = 'order-notifications';
@@ -26,8 +27,53 @@ document.addEventListener('DOMContentLoaded', async () => {
   let activeRequest;
   const retryAt = { passcode: 0, link: 0 };
   let audioEnabled = true;
+  let vibrationEnabled = typeof navigator.vibrate === 'function';
   let notificationsEnabled = false;
   let audio;
+
+  function unlockAudio() {
+    const Audio = window.AudioContext || window.webkitAudioContext;
+    if (!Audio) return;
+    try {
+      audio ||= new Audio();
+      if (audio.state === 'suspended') audio.resume().catch(() => {});
+    } catch {}
+  }
+
+  function playAlert(status) {
+    if (!audioEnabled || audio?.state !== 'running') return;
+    try {
+      const now = audio.currentTime;
+      const note = (frequency, offset, duration, level, type = 'sine') => {
+        const tone = audio.createOscillator();
+        const volume = audio.createGain();
+        const start = now + offset;
+        tone.type = type;
+        tone.frequency.setValueAtTime(frequency, start);
+        volume.gain.setValueAtTime(0, start);
+        volume.gain.linearRampToValueAtTime(level, start + 0.008);
+        volume.gain.exponentialRampToValueAtTime(0.001, start + duration);
+        tone.connect(volume);
+        volume.connect(audio.destination);
+        tone.onended = () => { tone.disconnect(); volume.disconnect(); };
+        tone.start(start);
+        tone.stop(start + duration);
+      };
+      if (status === 'READY') {
+        // Two counter-bell strikes with quieter metallic overtones.
+        for (const offset of [0, 0.4]) {
+          note(1046.5, offset, 1.1, 0.13);
+          note(2093, offset, 0.7, 0.045);
+          note(2815, offset, 0.35, 0.02);
+        }
+      } else if (status === 'CANCELLED') {
+        for (const offset of [0, 0.3]) note(155, offset, 0.2, 0.055, 'triangle');
+      } else {
+        const frequencies = status === 'COMPLETED' ? [523.25, 659.25, 783.99] : [659.25, 880];
+        frequencies.forEach((frequency, index) => note(frequency, index * 0.16, 0.45, 0.09));
+      }
+    } catch { /* Visual alerts must still work if audio is unavailable. */ }
+  }
 
   function label(status, delivery) {
     return {
@@ -47,9 +93,9 @@ document.addEventListener('DOMContentLoaded', async () => {
     }[status];
   }
 
-  function showUpdate(title, description) {
+  function showUpdate(title, description, status) {
     const notice = document.createElement('section');
-    notice.className = 'order-notification';
+    notice.className = 'order-notification order-notification-attention';
     const heading = document.createElement('strong');
     heading.textContent = title;
     const message = document.createElement('p');
@@ -65,17 +111,11 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (notificationsEnabled && window.Notification?.permission === 'granted') {
       try { new Notification('KKEOPI: ' + title, { body: description }); } catch {}
     }
-    if (audioEnabled && audio?.state === 'running') {
-      const tone = audio.createOscillator();
-      const volume = audio.createGain();
-      tone.frequency.value = 660;
-      volume.gain.setValueAtTime(0.075, audio.currentTime);
-      volume.gain.exponentialRampToValueAtTime(0.001, audio.currentTime + 0.2);
-      tone.connect(volume);
-      volume.connect(audio.destination);
-      tone.start();
-      tone.stop(audio.currentTime + 0.2);
-    }
+    playAlert(status);
+    try {
+      if (vibrationEnabled) navigator.vibrate(status === 'READY' ? [200, 100, 200, 100, 400] :
+        status === 'CANCELLED' ? [300, 100, 300] : [120, 80, 120]);
+    } catch {}
   }
 
   function elapsed() {
@@ -175,7 +215,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       const title = label(data.status, delivery);
       const message = description(data.status, delivery);
       if (data.status !== previousStatus) render(title, message, 'loaded');
-      if (previousStatus && data.status !== previousStatus) showUpdate(title, message);
+      if (previousStatus && data.status !== previousStatus) showUpdate(title, message, data.status);
       syncLabel.textContent = (terminal() ? 'Final status · ' : 'Last checked · ') + timeFormat.format(new Date());
     } catch {
       if (activeRequest !== request) return;
@@ -221,18 +261,20 @@ document.addEventListener('DOMContentLoaded', async () => {
     return poll();
   }
 
-  document.addEventListener('pointerdown', () => {
-    const Audio = window.AudioContext || window.webkitAudioContext;
-    if (!Audio) return;
-    try {
-      audio = new Audio();
-      audio.resume().catch(() => {});
-    } catch {}
-  }, { once: true });
+  document.addEventListener('pointerdown', unlockAudio);
+  document.addEventListener('keydown', unlockAudio);
   audioButton.addEventListener('click', () => {
     audioEnabled = !audioEnabled;
+    if (audioEnabled) { unlockAudio(); playAlert('READY'); }
     audioButton.setAttribute('aria-pressed', String(audioEnabled));
     byId('trackerAudioLabel').textContent = audioEnabled ? 'Sound on' : 'Sound off';
+  });
+  vibrationButton.hidden = !vibrationEnabled;
+  vibrationButton.addEventListener('click', () => {
+    vibrationEnabled = !vibrationEnabled;
+    vibrationButton.setAttribute('aria-pressed', String(vibrationEnabled));
+    byId('trackerVibrationLabel').textContent = vibrationEnabled ? 'Vibration on' : 'Vibration off';
+    try { navigator.vibrate(vibrationEnabled ? [120, 80, 120] : 0); } catch {}
   });
   if (!window.Notification) notificationButton.hidden = true;
   notificationButton.addEventListener('click', async () => {

@@ -104,6 +104,15 @@ body.tracker-page:is([data-order-status="CANCELLED"], [data-view="error"]) { --s
 .order-notification { padding: 1rem; background: var(--paper); border: 1px solid #af9883; border-radius: 1rem; box-shadow: 0 4px 16px #492d1820; overflow-wrap: anywhere; }
 .order-notification p { margin: .35rem 0 .65rem; }
 .order-notification button { font-size: .875rem; }
+.order-notification-attention { border: 2px solid var(--state-ink); animation: order-alert-shake .65s ease-in-out 2; }
+@keyframes order-alert-shake {
+  0%, 100% { transform: translateX(0); }
+  15%, 45%, 75% { transform: translateX(-5px) rotate(-.5deg); }
+  30%, 60%, 90% { transform: translateX(5px) rotate(.5deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .order-notification-attention { animation: none; }
+}
 @media (hover: hover) {
   .top-nav-links a:hover, .quiet-button:not(:disabled):hover { color: var(--ink); background: #f5ecdf; }
   .track-button:hover, .order-link:hover { background: #503122; }

@@ -4,6 +4,30 @@
   box-sizing: border-box;
 }
 
+/* Contact lives after the animated coffee story, in normal document flow. */
+.kkeopi-home .home-connect { position:relative; z-index:8; background:#f5e8d8; color:#3b291f; padding:64px max(5%,calc((100% - 60rem)/2)); scroll-margin-top:100px; }
+.kkeopi-home .connect-heading { max-width:620px; margin-bottom:28px; }
+.kkeopi-home .connect-heading h2 { font-family:'Cormorant Garamond',Georgia,serif; font-size:clamp(2rem,4vw,3rem); line-height:1.1; margin:12px 0 16px; }
+.kkeopi-home .connect-heading p, .kkeopi-home .connect-card p { font-size:14px; line-height:1.8; color:#654e40; }
+.kkeopi-home .connect-grid { display:grid; grid-template-columns:1fr 1fr; gap:20px; }
+.kkeopi-home .connect-card { padding:30px; border:1px solid #d7bea4; border-radius:20px; background:#fff8ef; display:flex; flex-direction:column; align-items:flex-start; scroll-margin-top:100px; }
+.kkeopi-home .connect-card-contact { background:#e7dcc6; }
+.kkeopi-home .connect-label { font-size:10px; font-weight:700; letter-spacing:.15em; color:#72543d; }
+.kkeopi-home .connect-card h3 { font-family:'Cormorant Garamond',Georgia,serif; font-size:30px; margin:18px 0 10px; }
+.kkeopi-home .connect-details { font-size:13px; line-height:1.6; margin:0 0 20px; }
+.kkeopi-home .connect-details dt { font-size:11px; color:#654e40; }
+.kkeopi-home .connect-details dd { margin:0 0 8px; }
+.kkeopi-home .connect-details a { color:#3b291f; text-underline-offset:3px; overflow-wrap:anywhere; }
+.kkeopi-home .connect-button { display:inline-flex; align-items:center; gap:12px; min-height:44px; padding:12px 18px; margin-top:auto; border-radius:30px; background:#3b291f; color:#fff8ef; font-size:12px; font-weight:600; text-decoration:none; }
+.kkeopi-home .connect-button:hover { background:#6b4a35; }
+.kkeopi-home .connect-button:focus-visible, .kkeopi-home .connect-drawer-link:focus-visible { outline:3px solid #996346; outline-offset:4px; }
+.kkeopi-home .connect-drawer-link { display:block; padding:12px 0; color:#3b291f; }
+@media(max-width:700px) {
+  .kkeopi-home .home-connect { padding:40px 6%; }
+  .kkeopi-home .connect-grid { grid-template-columns:1fr; }
+  .kkeopi-home .connect-card { padding:24px; }
+}
+
 :root {
   --cream: #F5E8D8;
   --latte: #E6C8A7;

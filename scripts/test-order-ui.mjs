@@ -247,6 +247,28 @@ for (const mode of ['unsupported', 'denied', 'granted', 'constructor-fails']) {
   let status = 'PENDING';
   let nextResponse;
   const lookups = [];
+  const tones = [];
+  const vibrations = [];
+  let audioContexts = 0;
+  if (mode !== 'unsupported') {
+    trackerHarness.context.navigator.vibrate = pattern => {
+      if (mode === 'constructor-fails') throw new Error('Vibration blocked');
+      vibrations.push(JSON.stringify(pattern));
+    };
+    trackerHarness.context.window.AudioContext = class {
+      state = 'suspended';
+      currentTime = 10;
+      constructor() { audioContexts++; }
+      async resume() { this.state = 'running'; }
+      createOscillator() {
+        const tone = { frequency: { setValueAtTime(value) { tone.hz = value; } },
+          connect() {}, disconnect() {}, start(at) { tone.at = at; }, stop() {} };
+        tones.push(tone);
+        return tone;
+      }
+      createGain() { return { gain: { setValueAtTime() {}, linearRampToValueAtTime() {}, exponentialRampToValueAtTime() {} }, connect() {}, disconnect() {} }; }
+    };
+  }
   trackerHarness.context.fetch = async (path, options) => {
     assert.equal(path, 'api/track-order');
     assert.equal(options.method, 'POST');
@@ -276,18 +298,36 @@ for (const mode of ['unsupported', 'denied', 'granted', 'constructor-fails']) {
   await trackerHarness.document.handlers.DOMContentLoaded();
   const region = trackerHarness.document.body.children[0];
   assert.equal(region.children.length, 0, 'Initial load is silent');
+  assert.equal(tones.length, 0);
+  assert.equal(vibrations.length, 0);
+  assert.equal(trackerHarness.get('trackerVibrationBtn').hidden, mode === 'unsupported');
+  trackerHarness.document.handlers.keydown();
+  trackerHarness.document.handlers.pointerdown();
+  assert.equal(audioContexts, mode === 'unsupported' ? 0 : 1, 'Interactions reuse the audio context');
   assert.equal(trackerHarness.get('displayCurrentStatus').textContent, 'Received');
   if (mode !== 'unsupported') await trackerHarness.get('notificationBtn').handlers.click();
   status = 'PREPARING';
   await trackerHarness.nextPoll();
   assert.equal(region.children.length, 1);
+  assert.equal(tones.length, mode === 'unsupported' ? 0 : 2, 'Preparing plays a two-note chime');
+  const preparingTones = tones.length;
+  const preparingVibrations = vibrations.length;
   await trackerHarness.nextPoll();
   assert.equal(region.children.length, 1, 'Unchanged polls are silent');
+  assert.equal(tones.length, preparingTones);
+  assert.equal(vibrations.length, preparingVibrations);
   status = 'READY';
   await trackerHarness.nextPoll();
   assert.equal(trackerHarness.get('displayCurrentStatus').textContent, 'Out for delivery');
   assert.equal(region.children.length, 2);
   assert.equal(nativeCount, mode === 'granted' ? 2 : 0);
+  if (mode !== 'unsupported') {
+    assert.equal(tones.length - preparingTones, 6, 'Ready rings two bells with three partials each');
+    assert.equal(tones.at(-6).hz, 1046.5);
+    assert.ok(Math.abs(tones.at(-3).at - tones.at(-6).at - 0.4) < 0.001);
+    if (mode !== 'constructor-fails') assert.equal(vibrations.at(-1), '[200,100,200,100,400]');
+  }
+  assert.match(region.children[1].className, /order-notification-attention/);
   region.children[0].children[2].handlers.click();
   assert.equal(region.children.length, 1, 'Pop-ups can be dismissed');
 
@@ -302,6 +342,18 @@ for (const mode of ['unsupported', 'denied', 'granted', 'constructor-fails']) {
   await stale;
   assert.equal(trackerHarness.get('displayCurrentStatus').textContent, 'Ready for pickup', 'Stale poll cannot overwrite a new order');
   assert.equal(region.children.length, 0, 'Changing orders clears previous alerts');
+  trackerHarness.get('trackerAudioBtn').handlers.click();
+  const mutedTones = tones.length;
+  status = 'CANCELLED';
+  await trackerHarness.nextPoll();
+  assert.equal(tones.length, mutedTones, 'Muting sound prevents audio on status changes');
+  assert.equal(region.children.length, 1, 'Muted updates still show a visual alert');
+  if (!['unsupported', 'constructor-fails'].includes(mode)) {
+    assert.equal(vibrations.at(-1), '[300,100,300]', 'Vibration works independently of sound');
+    trackerHarness.get('trackerVibrationBtn').handlers.click();
+    assert.equal(vibrations.at(-1), '0', 'Disabling vibration cancels an active pattern');
+    assert.equal(trackerHarness.get('trackerVibrationBtn').attributes['aria-pressed'], 'false');
+  }
   trackerHarness.get('orderSearchInput').value = notFound;
   await submit();
   assert.equal(trackerHarness.document.body.dataset.view, 'error');
