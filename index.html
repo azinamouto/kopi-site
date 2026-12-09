@@ -100,7 +100,9 @@
     </div>
   </div>
 
-  <main class="home-main" id="main-content">
+  <div class="home-main">
+  <div class="counter-wash" aria-hidden="true"></div>
+  <main id="main-content">
   <section class="hero">
    <div class="hero-mesh" data-depth-layer="background" aria-hidden="true"></div>
    <div class="hero-copy" data-depth-layer="foreground">
@@ -127,11 +129,35 @@
     </div>
     <a class="hero-scroll" href="#your-mood"><span>SCROLL FOR YOUR LITTLE JOY</span> ↓</a>
   </section>
-  <section id="your-mood" class="home-picks" aria-label="Find your next favorite">
-    <div class="pick-heading"><span class="eyebrow">WHAT'S YOUR MOOD?</span><h2 id="menu-heading" tabindex="-1">A little something for you.</h2></div>
-    <article class="home-pick-card"><img class="pick-drink" src="https://images.unsplash.com/photo-1517701604599-bb29b565090c?auto=format&amp;fit=crop&amp;w=720&amp;q=78" alt="" width="720" height="480"><div class="pick-content"><span class="pick-mood">Something bold</span><h3>Vanilla Bean Latte</h3><p>Espresso &amp; creamy lattes</p><a class="pick-button" href="products.html?category=signature">Explore bold drinks <span aria-hidden="true">&#8599;</span></a></div></article>
-    <article class="home-pick-card"><img class="pick-drink" src="https://cdn.shopify.com/s/files/1/0560/1699/4381/files/unnamed-1_1024x1024_a794ea7e-13eb-4360-9b3b-96cd7c8c3113.webp?v=1782242740" alt="" width="720" height="480"><div class="pick-content"><span class="pick-mood">Something fresh</span><h3>Matcha Latte</h3><p>Matcha, tea &amp; refreshers</p><a class="pick-button" href="products.html?category=non-coffee">Explore fresh drinks <span aria-hidden="true">&#8599;</span></a></div></article>
-    <article class="home-pick-card"><img class="pick-drink" src="https://images.unsplash.com/photo-1572490122747-3968b75cc699?auto=format&amp;fit=crop&amp;w=720&amp;q=78" alt="" width="720" height="480"><div class="pick-content"><span class="pick-mood">Something sweet</span><h3>Mocha Frappe</h3><p>Your coffee's favorite plus-one</p><a class="pick-button" href="products.html?category=signature">Explore something sweet <span aria-hidden="true">&#8599;</span></a></div></article>
+  <section id="your-mood" class="home-picks" aria-labelledby="menu-heading">
+    <div class="pick-heading">
+      <span class="eyebrow">The tasting menu</span>
+      <h2 id="menu-heading" tabindex="-1">Pick your <em>next sip.</em></h2>
+      <p>Three café favorites for whatever mood you’re in.</p>
+    </div>
+    <div class="tasting-list">
+      <article class="home-pick-card pick-latte">
+        <a class="pick-link" href="products.html?category=signature">
+          <span class="drink-tile" aria-hidden="true"><svg class="pick-drink" viewBox="0 0 160 132" width="68" height="56" focusable="false"><use href="assets/counter-cups.svg#latte"/></svg></span>
+          <div class="pick-content"><span class="pick-mood">Something bold</span><h3>Vanilla Bean Latte</h3></div>
+          <svg class="pick-arrow" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M6 18 18 6M7 6h11v11"/></svg>
+        </a>
+      </article>
+      <article class="home-pick-card pick-matcha">
+        <a class="pick-link" href="products.html?category=non-coffee">
+          <span class="drink-tile" aria-hidden="true"><svg class="pick-drink" viewBox="0 0 160 132" width="68" height="56" focusable="false"><use href="assets/counter-cups.svg#matcha"/></svg></span>
+          <div class="pick-content"><span class="pick-mood">Something fresh</span><h3>Matcha Latte</h3></div>
+          <svg class="pick-arrow" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M6 18 18 6M7 6h11v11"/></svg>
+        </a>
+      </article>
+      <article class="home-pick-card pick-mocha">
+        <a class="pick-link" href="products.html?category=signature">
+          <span class="drink-tile" aria-hidden="true"><svg class="pick-drink" viewBox="0 0 160 132" width="68" height="56" focusable="false"><use href="assets/counter-cups.svg#mocha"/></svg></span>
+          <div class="pick-content"><span class="pick-mood">Something sweet</span><h3>Mocha Frappe</h3></div>
+          <svg class="pick-arrow" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M6 18 18 6M7 6h11v11"/></svg>
+        </a>
+      </article>
+    </div>
   </section>
   </main>
 
@@ -146,6 +172,7 @@
     </div>
     <div class="coffee-footer-content"><a href="index.html" class="footer-wordmark">KKEOPI<span>Good coffee. A little everyday joy.</span></a><span class="footer-note">Sip slowly. Stay a little.</span><a href="products.html" class="footer-menu-link">Find your next cup <span aria-hidden="true">&#8599;</span></a></div>
   </footer>
+  </div>
 <!-- ui tweak -->
 </body>
 </html>
