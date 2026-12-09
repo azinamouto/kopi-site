@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="porcelain" x1="0" y1="0" x2=".9" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#fff6dc"/><stop offset=".34" stop-color="#f5dbad"/><stop offset=".7" stop-color="#e0af7b"/><stop offset="1" stop-color="#ba825c"/>
+    </linearGradient>
+    <linearGradient id="rim" x2=".25" y2="1"><stop stop-color="#fff7e6"/><stop offset="1" stop-color="#d4a778"/></linearGradient>
+    <linearGradient id="espresso" x2=".3" y2="1"><stop stop-color="#67402e"/><stop offset="1" stop-color="#b7774d"/></linearGradient>
+    <linearGradient id="tea" x2=".95" y2=".25"><stop stop-color="#dfe8bb"/><stop offset=".32" stop-color="#c9d897"/><stop offset=".82" stop-color="#90aa74"/><stop offset="1" stop-color="#698561"/></linearGradient>
+    <linearGradient id="milk" x2="1" y2=".2"><stop stop-color="#fbf2d6"/><stop offset=".64" stop-color="#e9e3b7"/><stop offset="1" stop-color="#b6c598"/></linearGradient>
+    <linearGradient id="cocoa" x2="1" y2=".3"><stop stop-color="#e5b9a0"/><stop offset=".35" stop-color="#d19880"/><stop offset="1" stop-color="#94634f"/></linearGradient>
+    <linearGradient id="cream" x2=".4" y2="1"><stop stop-color="#fff9ed"/><stop offset=".65" stop-color="#fae6cf"/><stop offset="1" stop-color="#debb9d"/></linearGradient>
+    <radialGradient id="ground"><stop stop-color="#623c2a" stop-opacity=".32"/><stop offset="1" stop-color="#623c2a" stop-opacity="0"/></radialGradient>
+  </defs>
+  <symbol id="latte" viewBox="0 0 160 132">
+    <ellipse cx="81" cy="113" rx="65" ry="11" fill="url(#ground)"/>
+    <ellipse cx="76" cy="105" rx="55" ry="13" fill="#ba8c6b"/>
+    <ellipse cx="76" cy="102" rx="56" ry="13" fill="url(#rim)" stroke="#f8e3be" stroke-width="1.5"/>
+    <ellipse cx="75" cy="101" rx="38" ry="7" fill="#b98960" opacity=".44"/>
+    <path d="M108 56c29-11 34 7 24 20-6 8-15 11-26 10" fill="none" stroke="#aa7959" stroke-width="10"/>
+    <path d="M109 54c29-10 32 6 23 18-6 8-15 11-25 10" fill="none" stroke="url(#rim)" stroke-width="8"/>
+    <path d="M32 50c0 32 12 56 44 56 31 0 44-23 45-56z" fill="url(#porcelain)" stroke="#bb8e6a" stroke-width="1.4"/>
+    <path d="M38 61q1 15 8 25" fill="none" stroke="#fff6df" stroke-width="3" stroke-linecap="round" opacity=".78"/>
+    <ellipse cx="76.5" cy="50" rx="45" ry="12.7" fill="url(#rim)" stroke="#bd936e" stroke-width="1.2"/>
+    <ellipse cx="76.5" cy="50" rx="38.5" ry="8.9" fill="url(#espresso)"/>
+    <path d="M56 50c4-5 14-5 19-1 4-5 18-6 22-2 2 4-11 7-21 9-9-1-18-3-20-6z" fill="#f7d9a7"/>
+    <path d="M63 49q8 0 13 4 6-4 14-5" fill="none" stroke="#c18d61" stroke-width="1.5" stroke-linecap="round"/>
+    <g fill="#6a4637"><ellipse cx="61" cy="76" rx="2.3" ry="3"/><ellipse cx="83" cy="77" rx="2.3" ry="3"/></g>
+    <path d="M68 81q4 4 8 0" fill="none" stroke="#755040" stroke-width="1.9" stroke-linecap="round"/>
+    <g fill="#d78976" opacity=".62"><ellipse cx="54" cy="80" rx="4.6" ry="2.2"/><ellipse cx="90" cy="81" rx="4.6" ry="2.2"/></g>
+  </symbol>
+  <symbol id="matcha" viewBox="0 0 160 132">
+    <ellipse cx="80" cy="116" rx="44" ry="9" fill="url(#ground)"/>
+    <path d="m84 46 14-33" stroke="#7d9773" stroke-width="6" stroke-linecap="round"/><path d="m84 44 13-31" stroke="#d5e1b4" stroke-width="2" stroke-linecap="round"/>
+    <path d="m46 43 7 60c2 15 51 17 54 0l7-60z" fill="url(#milk)" stroke="#789078" stroke-width="2"/>
+    <path d="m48 44 4 34c11 13 17-11 27 0 8 8 13 5 18 0 4-4 8-3 13-2l3-32z" fill="url(#tea)"/>
+    <ellipse cx="80" cy="43" rx="34" ry="9" fill="#a5bb87" stroke="#eff3d7" stroke-width="2.6"/>
+    <g fill="#eaf0ce" fill-opacity=".72" stroke="#f5f7e4" stroke-width="1.2"><rect x="59" y="38" width="12" height="7" rx="2" transform="rotate(-14 65 41)"/><rect x="80" y="40" width="13" height="7" rx="2" transform="rotate(13 86 43)"/></g>
+    <path d="m53 55 4 35" stroke="#fffce8" opacity=".8" stroke-width="3" stroke-linecap="round"/>
+    <path d="M75 92q0-12 14-15 0 13-14 15z" fill="#758c62"/><path d="m73 95 11-13" stroke="#526b51" stroke-width="1.5" stroke-linecap="round"/>
+  </symbol>
+  <symbol id="mocha" viewBox="0 0 160 132">
+    <ellipse cx="80" cy="116" rx="45" ry="9" fill="url(#ground)"/>
+    <path d="m90 48 13-37" stroke="#9b614a" stroke-width="7" stroke-linecap="round"/><path d="m98 24 5 2m-9 9 5 2" stroke="#f5d9bb" stroke-width="3"/>
+    <path d="m46 54 8 49c2 15 48 17 52 0l8-49z" fill="url(#cocoa)" stroke="#986851" stroke-width="2"/>
+    <path d="m47 58 2 10c8 8 13-2 20 2 9 6 12-3 11-9 6 1 6 7 12 6 6-1 4-8 10-7 4 0 7 2 9 1l2-8z" fill="#82513d"/>
+    <path d="M46 55c-1-7 4-12 15-15-3-6 2-13 13-15 4-1 6-5 5-10 10 4 15 10 13 16 10 1 16 6 13 12 9 1 14 10 8 14-12 9-54 10-67-2z" fill="url(#cream)" stroke="#c79c7d" stroke-width="1.5"/>
+    <path d="M64 40q15 3 29-7m-40 16q21 7 44-3m-36 7q18 3 34-2" fill="none" stroke="#d7b393" stroke-width="2" stroke-linecap="round"/>
+    <path d="M60 43q10 4 21 1m-5-10q7 1 11-2m-2 20q9-1 15-4" fill="none" stroke="#986449" stroke-width="2.7" stroke-linecap="round"/>
+    <path d="m54 75 3 18" stroke="#ffdec6" stroke-width="3" stroke-linecap="round"/>
+    <path d="M72 85c-3-7 5-11 9-5 5-6 13 0 8 7l-8 7z" fill="#fbe0c7"/>
+  </symbol>
+</svg>
