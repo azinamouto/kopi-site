@@ -7,704 +7,105 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>KKEOPI — Live Order Tracker</title>
 
-  <!-- Fonts & Icons -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,600;0,700;1,600&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.6.0/css/all.min.css" rel="stylesheet">
-
-  <!-- Bootstrap 5 CSS -->
-  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
-
-  <style>
-    .order-notifications {
-      position: fixed;
-      right: 16px;
-      bottom: 16px;
-      z-index: 2000;
-      width: min(380px, calc(100vw - 32px));
-      max-height: calc(100dvh - 32px);
-      overflow-y: auto;
-      display: grid;
-      gap: 12px;
-    }
-    .order-notification {
-      padding: 20px;
-      border: 1px solid var(--accent-kopi);
-      border-radius: 14px;
-      background: var(--bg-elevated);
-      color: var(--text-primary);
-      box-shadow: 0 12px 40px #0006;
-      overflow-wrap: anywhere;
-    }
-    .order-notification p { margin: 8px 0 12px; font-size: 0.85rem; }
-    .order-notification button {
-      background: var(--accent-kopi);
-      color: var(--bg-canvas);
-      border: 0;
-      border-radius: 6px;
-      padding: 8px 14px;
-      cursor: pointer;
-    }
-    .order-notification button:focus-visible { outline: 2px solid white; outline-offset: 3px; }
-    @media print { .order-notifications { display: none; } }
-    :root {
-      --bg-canvas: #120D0A;
-      --bg-surface: #1A130E;
-      --bg-elevated: #221913;
-      --border-subtle: rgba(239, 231, 221, 0.09);
-      --border-focus: rgba(187, 140, 100, 0.45);
-      --text-primary: #F5EFE6;
-      --text-secondary: #A6998A;
-      --text-muted: #6E6257;
-      --accent-kopi: #C6976E;
-      --status-ready: #10B981;
-      --status-prep: #F59E0B;
-      --status-cancel: #EF4444;
-    }
-
-    * {
-      box-sizing: border-box;
-    }
-
-    body {
-      background-color: var(--bg-canvas);
-      color: var(--text-primary);
-      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
-      font-size: 0.875rem;
-      line-height: 1.5;
-      min-height: 100vh;
-      margin: 0;
-      -webkit-font-smoothing: antialiased;
-    }
-
-    .brand-font {
-      font-family: 'Cormorant Garamond', Georgia, serif;
-      letter-spacing: 0.02em;
-    }
-
-    .mono-num {
-      font-family: 'JetBrains Mono', monospace;
-      font-variant-numeric: tabular-nums;
-    }
-
-    /* Minimal Top Bar Contract (3 zones) */
-    .tracker-topbar {
-      height: 54px;
-      border-bottom: 1px solid var(--border-subtle);
-      background: rgba(18, 13, 10, 0.88);
-      backdrop-filter: blur(12px);
-      position: sticky;
-      top: 0;
-      z-index: 100;
-    }
-
-    .tracker-topbar-inner {
-      max-width: 1040px;
-      margin: 0 auto;
-      height: 100%;
-      padding: 0 20px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 16px;
-    }
-
-    .brand-wordmark {
-      font-family: 'Cormorant Garamond', Georgia, serif;
-      font-size: 1.25rem;
-      font-weight: 700;
-      color: var(--text-primary);
-      text-decoration: none;
-      letter-spacing: 0.06em;
-      white-space: nowrap;
-    }
-
-    .top-nav-links {
-      display: flex;
-      align-items: center;
-      gap: 22px;
-      list-style: none;
-      margin: 0;
-      padding: 0;
-    }
-
-    .top-nav-links a {
-      color: var(--text-secondary);
-      text-decoration: none;
-      font-size: 0.8125rem;
-      font-weight: 500;
-      transition: color 150ms ease;
-      white-space: nowrap;
-    }
-
-    .top-nav-links a:hover,
-    .top-nav-links a.active {
-      color: var(--text-primary);
-    }
-
-    .top-nav-links a.active {
-      text-decoration: underline;
-      text-underline-offset: 6px;
-      text-decoration-color: var(--accent-kopi);
-    }
-
-    .top-action-link {
-      font-size: 0.75rem;
-      font-weight: 600;
-      color: var(--text-primary);
-      background: var(--bg-elevated);
-      border: 1px solid var(--border-subtle);
-      padding: 6px 12px;
-      border-radius: 6px;
-      text-decoration: none;
-      transition: transform 150ms ease, border-color 150ms ease;
-      white-space: nowrap;
-    }
-
-    .top-action-link:hover {
-      color: var(--text-primary);
-      border-color: var(--border-focus);
-      transform: translateY(-1px);
-    }
-
-    /* Main Compact Container */
-    .tracker-shell {
-      max-width: 960px;
-      margin: 0 auto;
-      padding: 28px 20px 64px;
-    }
-
-    /* Header Strip */
-    .tracker-header-bar {
-      flex-wrap: wrap;
-      display: flex;
-      flex-wrap: wrap;
-      align-items: flex-end;
-      justify-content: space-between;
-      gap: 16px;
-      margin-bottom: 20px;
-    }
-
-    .tracker-title {
-      font-family: 'Cormorant Garamond', Georgia, serif;
-      font-size: 1.65rem;
-      font-weight: 600;
-      margin: 0 0 2px;
-      color: var(--text-primary);
-      line-height: 1.15;
-    }
-
-    .tracker-subtitle {
-      font-size: 0.78rem;
-      color: var(--text-secondary);
-      margin: 0;
-    }
-
-    /* Compact Search Form */
-    .lookup-form {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 6px;
-    }
-
-    .lookup-input-wrap {
-      position: relative;
-      display: flex;
-      align-items: center;
-    }
-
-    .lookup-input-wrap i {
-      position: absolute;
-      left: 10px;
-      font-size: 0.72rem;
-      color: var(--text-muted);
-      pointer-events: none;
-    }
-
-    .lookup-input {
-      background: var(--bg-surface);
-      border: 1px solid var(--border-subtle);
-      color: var(--text-primary);
-      font-family: 'JetBrains Mono', monospace;
-      font-size: 0.78rem;
-      padding: 6px 10px 6px 26px;
-      border-radius: 6px;
-      width: 155px;
-      transition: border-color 150ms ease;
-    }
-
-    .lookup-input:focus {
-      outline: none;
-      border-color: var(--accent-kopi);
-    }
-
-    .lookup-input::placeholder {
-      color: var(--text-muted);
-      font-family: 'Plus Jakarta Sans', sans-serif;
-    }
-
-    .btn-minimal {
-      background: var(--bg-elevated);
-      color: var(--text-primary);
-      border: 1px solid var(--border-subtle);
-      padding: 6px 11px;
-      font-size: 0.76rem;
-      font-weight: 500;
-      border-radius: 6px;
-      cursor: pointer;
-      display: inline-flex;
-      align-items: center;
-      gap: 5px;
-      white-space: nowrap;
-      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
-      transition: transform 140ms ease, border-color 140ms ease, background 140ms ease;
-    }
-
-    .btn-minimal:hover {
-      border-color: var(--border-focus);
-      transform: translateY(-1px);
-    }
-
-    .btn-minimal.primary {
-      background: var(--accent-kopi);
-      color: #120D0A;
-      border-color: transparent;
-      font-weight: 600;
-    }
-
-    .btn-minimal.primary:hover {
-      background: #d3a67e;
-    }
-
-    /* 2-Column Minimalist Layout */
-    .tracker-grid {
-      display: grid;
-      grid-template-columns: 1.35fr 0.95fr;
-      gap: 16px;
-      align-items: start;
-    }
-
-    @media (max-width: 820px) {
-      .tracker-grid {
-        grid-template-columns: 1fr;
-      }
-      .top-nav-links {
-        display: none;
-      }
-    }
-
-    .surface-panel {
-      background: var(--bg-surface);
-      border: 1px solid var(--border-subtle);
-      border-radius: 10px;
-      padding: 20px;
-    }
-
-    /* Order Meta Header */
-    .order-meta-top {
-      display: flex;
-      align-items: flex-start;
-      justify-content: space-between;
-      gap: 12px;
-      padding-bottom: 14px;
-      border-bottom: 1px solid var(--border-subtle);
-    }
-
-    .order-id-line {
-      font-size: 0.75rem;
-      color: var(--text-secondary);
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      margin-bottom: 4px;
-    }
-
-    .order-id-number {
-      color: var(--accent-kopi);
-      font-weight: 600;
-      font-family: 'JetBrains Mono', monospace;
-    }
-
-    .customer-heading {
-      font-size: 1.05rem;
-      font-weight: 600;
-      color: var(--text-primary);
-      margin: 0;
-    }
-
-    .status-indicator-group {
-      text-align: right;
-    }
-
-    .status-text-label {
-      font-family: 'JetBrains Mono', monospace;
-      font-size: 0.75rem;
-      font-weight: 600;
-      letter-spacing: 0.04em;
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      color: var(--accent-kopi);
-    }
-
-    .status-dot {
-      width: 6px;
-      height: 6px;
-      border-radius: 50%;
-      background: currentColor;
-      display: inline-block;
-    }
-
-    .elapsed-timer {
-      font-size: 0.72rem;
-      color: var(--text-muted);
-      margin-top: 2px;
-    }
-
-    /* Minimalist Compact Stepper */
-    .compact-stepper {
-      position: relative;
-      display: flex;
-      justify-content: space-between;
-      margin: 22px 0 18px;
-      padding: 0 4px;
-    }
-
-    .compact-stepper-track {
-      position: absolute;
-      top: 13px;
-      left: 24px;
-      right: 24px;
-      height: 2px;
-      background: rgba(239, 231, 221, 0.08);
-      z-index: 1;
-    }
-
-    .compact-stepper-fill {
-      position: absolute;
-      top: 13px;
-      left: 24px;
-      height: 2px;
-      background: var(--accent-kopi);
-      z-index: 2;
-      width: 0%;
-      transition: width 400ms cubic-bezier(0.16, 1, 0.3, 1);
-    }
-
-    .step-node {
-      position: relative;
-      z-index: 3;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      flex: 1;
-    }
-
-    .step-circle {
-      width: 28px;
-      height: 28px;
-      border-radius: 50%;
-      background: var(--bg-canvas);
-      border: 1.5px solid rgba(239, 231, 221, 0.16);
-      color: var(--text-muted);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 0.7rem;
-      margin-bottom: 7px;
-      transition: transform 180ms ease, border-color 180ms ease, background 180ms ease, color 180ms ease;
-    }
-
-    .step-node.completed .step-circle {
-      background: var(--bg-elevated);
-      border-color: var(--accent-kopi);
-      color: var(--accent-kopi);
-    }
-
-    .step-node.active .step-circle {
-      background: var(--accent-kopi);
-      border-color: var(--accent-kopi);
-      color: #120D0A;
-      transform: scale(1.08);
-    }
-
-    .step-label {
-      font-size: 0.7rem;
-      color: var(--text-muted);
-      font-weight: 500;
-      white-space: nowrap;
-    }
-
-    .step-node.completed .step-label {
-      color: var(--text-secondary);
-    }
-
-    .step-node.active .step-label {
-      color: var(--text-primary);
-      font-weight: 600;
-    }
-
-    /* Minimal Status Line */
-    .live-stage-note {
-      padding: 12px 14px;
-      background: var(--bg-canvas);
-      border-left: 2px solid var(--accent-kopi);
-      border-radius: 4px;
-      font-size: 0.8125rem;
-      color: var(--text-primary);
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-    }
-
-    /* ETA & Utility Bar */
-    .tracker-utility-bar {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      margin-top: 16px;
-      padding-top: 14px;
-      border-top: 1px solid var(--border-subtle);
-      font-size: 0.75rem;
-      color: var(--text-secondary);
-    }
-
-    /* Right Column: Compact Receipt */
-    .section-kicker {
-      font-size: 0.72rem;
-      font-weight: 600;
-      color: var(--text-secondary);
-      margin-bottom: 10px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-    }
-
-    .item-row-compact {
-      display: flex;
-      justify-content: space-between;
-      align-items: baseline;
-      padding: 7px 0;
-      border-bottom: 1px solid rgba(239, 231, 221, 0.05);
-      font-size: 0.8125rem;
-    }
-
-    .item-row-compact:last-child {
-      border-bottom: none;
-    }
-
-    .item-qty {
-      font-family: 'JetBrains Mono', monospace;
-      font-size: 0.75rem;
-      color: var(--accent-kopi);
-      margin-right: 6px;
-      font-weight: 600;
-    }
-
-    .order-notes-line {
-      margin-top: 10px;
-      padding-top: 10px;
-      border-top: 1px dashed rgba(239, 231, 221, 0.1);
-      font-size: 0.74rem;
-      color: var(--text-secondary);
-    }
-
-    .total-strip {
-      display: flex;
-      justify-content: space-between;
-      align-items: baseline;
-      padding-top: 12px;
-      margin-top: 10px;
-      border-top: 1px solid var(--border-subtle);
-    }
-
-    .total-amount-val {
-      font-family: 'JetBrains Mono', monospace;
-      font-size: 1.05rem;
-      font-weight: 600;
-      color: var(--text-primary);
-    }
-
-    @media print {
-      .tracker-topbar,
-      .tracker-header-bar,
-      .tracker-utility-bar {
-        display: none !important;
-      }
-      body {
-        background: #fff;
-        color: #000;
-      }
-      .surface-panel {
-        border: 1px solid #000;
-        background: #fff;
-        color: #000;
-      }
-    }
-  </style>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@1,600&amp;family=Plus+Jakarta+Sans:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet">
   <link rel="stylesheet" href="assets/customer.css">
   <script src="assets/customer.js" defer></script>
   <link rel="stylesheet" href="assets/cafe-evolution.css">
+  <link rel="stylesheet" href="assets/order-status.css">
   <script src="assets/cafe-evolution.js" defer></script>
 </head>
 <body class="customer-site tracker-page">
 
-  <!-- 3-Zone Top Bar -->
+  <a class="tracker-skip" href="#tracker-content">Skip to order tracker</a>
   <header class="tracker-topbar">
-    <div class="tracker-topbar-inner">
+    <nav class="tracker-nav" aria-label="Main navigation">
       <a href="index.html" class="brand-wordmark"><img src="assets/kkeopi_logo.jpg" alt="" width="38" height="38"> KKEOPI</a>
-
       <ul class="top-nav-links">
         <li><a href="index.html">Home</a></li>
         <li><a href="products.html">Our Menu</a></li>
-        <li><a href="order-status.html" class="active" aria-current="page">Live Tracker</a></li>
+        <li><a href="order-status.html" aria-current="page">Live Tracker</a></li>
         <li><a href="about.html">About</a></li>
         <li><a href="gallery.html">Gallery</a></li>
       </ul>
-
-      <div class="d-flex align-items-center gap-2">
-        <a href="products.html" class="top-action-link">Order Cup</a>
-      </div>
-    </div>
+      <a href="products.html" class="order-link">Order a cup <svg class="ui-icon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M6 18 18 6M7 6h11v11"/></svg></a>
+    </nav>
   </header>
 
-  <!-- Main Compact Shell -->
-  <main class="tracker-shell">
+  <main class="tracker-shell" id="tracker-content" tabindex="-1">
+    <header class="tracker-intro">
+      <p class="counter-kicker">Live order tracker</p>
+      <h1>Follow your <em>cup.</em></h1>
+      <p>See when your order is brewing, ready for pickup, or on its way.</p>
+    </header>
 
-    <!-- Header & Compact Order Lookup -->
-    <div class="tracker-header-bar">
-      <div>
-        <h1 class="tracker-title">A good cup is on its way.</h1>
-        <p class="tracker-subtitle">On the browser you ordered from, enter just your receipt passcode.</p>
-      </div>
-
-      <div class="d-flex align-items-center gap-2 flex-wrap">
-        <form id="orderLookupForm" class="lookup-form">
-          <div class="lookup-input-wrap">
-            <i class="fa-solid fa-hashtag"></i>
-            <input type="text" id="orderSearchInput" class="lookup-input" placeholder="Receipt passcode" aria-label="Receipt passcode or older order code" aria-describedby="trackingHelp statusMessageBanner" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="32">
+    <div class="tracker-grid">
+      <section class="surface-panel lookup-panel" aria-labelledby="lookup-heading">
+        <div class="lookup-heading"><span class="ticket-mark" aria-hidden="true"><svg class="ui-icon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M6 3l2 1.5L10 3l2 1.5L14 3l2 1.5L18 3v18l-2-1.5-2 1.5-2-1.5-2 1.5-2-1.5L6 21zM9 9h6m-6 4h5"/></svg></span><h2 id="lookup-heading">Find your order</h2></div>
+        <p class="lookup-intro" id="trackingHelp">Ordered on this browser? Your checkout passcode is all you need.</p>
+        <form id="orderLookupForm">
+          <label for="orderSearchInput">Receipt passcode</label>
+          <div class="lookup-row">
+            <input type="text" id="orderSearchInput" placeholder="Enter passcode" maxlength="32" aria-describedby="trackingHelp codeHint" autocomplete="off" autocapitalize="none" spellcheck="false">
+            <button class="track-button" type="submit">Track <svg class="ui-icon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></button>
           </div>
+          <p class="field-hint" id="codeHint">Passcodes aren’t case-sensitive. For older receipts, enter the full code as printed.</p>
           <details id="recoveryOptions">
-            <summary>On another device?</summary>
-            <label for="lookupContact">Checkout mobile or email</label>
-            <input type="text" id="lookupContact" class="lookup-input" maxlength="254" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="trackingHelp">
+            <summary>On another device or browser?</summary>
+            <div class="recovery-fields">
+              <label for="lookupContact">Checkout mobile or email</label>
+              <input type="text" id="lookupContact" maxlength="254" aria-describedby="contactHint" autocomplete="off" autocapitalize="none" spellcheck="false">
+              <p id="contactHint" class="field-hint">Use your full Philippine mobile number, or your checkout email if you didn’t give a valid mobile. If you gave neither, open your private receipt link or scan its QR code.</p>
+            </div>
           </details>
-          <button type="submit" class="btn-minimal primary">Track</button>
         </form>
-
-        <button type="button" id="trackerAudioBtn" class="btn-minimal" aria-pressed="true" title="Toggle ready notification sound">
-          <i class="fa-solid fa-bell"></i>
-          <span id="trackerAudioLabel">Alert On</span>
-        </button>
-        <button type="button" id="notificationBtn" class="btn-minimal" aria-pressed="false" title="Toggle browser notifications. In-page order alerts are always on.">
-          <i class="fa-solid fa-mobile-screen"></i>
-          <span id="notificationLabel">Notif Off</span>
-        </button>
-      </div>
-    </div>
-
-    <!-- 2-Column Minimalist Content -->
-    <div class="tracker-grid" id="trackerMainCard">
-
-      <!-- Left Column: Live Progress & Stage Details -->
-      <section class="surface-panel">
-        <div class="order-meta-top">
-          <div>
-            <div class="order-id-line">
-              <span class="order-id-number">Order progress</span>
-              <span aria-hidden="true">·</span>
-              <span id="displayPlacedTime" class="mono-num">--:--</span>
-            </div>
-            <h2 class="customer-heading" id="displayOrderType">Track your order</h2>
-          </div>
-
-          <div class="status-indicator-group">
-            <div class="status-text-label" id="displayCurrentStatus">
-              <span class="status-dot"></span>
-              <span>WAITING</span>
-            </div>
-            <div class="elapsed-timer mono-num" id="displayElapsedTimer">Elapsed: --</div>
-          </div>
-        </div>
-
-        <div class="brew-scene" aria-hidden="true">
-          <svg viewBox="0 0 300 175" fill="none">
-            <ellipse cx="145" cy="151" rx="91" ry="10" fill="#e8d8c3"/>
-            <path d="M204 69h17c31 0 29 46-9 46h-12" stroke="#79533b" stroke-width="5"/>
-            <path d="M80 64h127l-9 58c-5 28-100 28-107 0z" fill="#f2e3ce" stroke="#79533b" stroke-width="2"/>
-            <ellipse cx="144" cy="64" rx="64" ry="13" fill="#fffaf2" stroke="#79533b" stroke-width="2"/>
-            <ellipse cx="144" cy="65" rx="53" ry="8" fill="#76503b"/>
-            <path d="M123 65q21-11 42 0q-21 10-31 0" stroke="#e4bd91" stroke-width="3"/>
-            <g class="brew-steam" stroke="#a36a49" stroke-width="2" stroke-linecap="round">
-              <path d="M120 43c-15-12 14-18 0-32"/><path d="M146 37c-15-12 14-18 0-32"/><path d="M171 43c-15-12 14-18 0-32"/>
-            </g>
-            <path d="m130 103 9 9 19-21" class="brew-check" stroke="#53683f" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
-          </svg>
-          <span id="brewCaption">Your daily ritual, made with care.</span>
-        </div>
-        <!-- Order status stepper -->
-        <div class="compact-stepper">
-          <div class="compact-stepper-track"></div>
-          <div class="compact-stepper-fill" id="timelineProgressBar"></div>
-
-          <div class="step-node" id="step-pending">
-            <div class="step-circle"><i class="fa-regular fa-file-lines"></i></div>
-            <span class="step-label">Received</span>
-          </div>
-
-          <div class="step-node" id="step-preparing">
-            <div class="step-circle"><i class="fa-solid fa-fire-burner"></i></div>
-            <span class="step-label">Preparing</span>
-          </div>
-
-          <div class="step-node" id="step-ready">
-            <div class="step-circle"><i class="fa-solid fa-bell-concierge"></i></div>
-            <span class="step-label" id="readyStepLabel">Ready for pickup</span>
-          </div>
-
-          <div class="step-node" id="step-completed">
-            <div class="step-circle"><i class="fa-solid fa-mug-hot"></i></div>
-            <span class="step-label">Completed</span>
-          </div>
-        </div>
-
-        <!-- Concise Status Message Banner -->
-        <div class="live-stage-note" id="statusMessageBanner" role="status" aria-live="polite">
-          <span>Enter the passcode you chose at checkout. Older receipt codes still work.</span>
-        </div>
-
-        <!-- Bottom Action Strip -->
-        <div class="tracker-utility-bar">
-          <span id="liveSyncTimestamp">Select an order to begin</span>
-          <div class="d-flex align-items-center gap-2">
-            <button type="button" class="btn-minimal" id="copyTrackLinkBtn" title="Copy private tracking link" disabled>
-              <i class="fa-regular fa-copy"></i> <span id="copyLinkText">Copy Link</span>
-            </button>
-          </div>
+        <div class="alert-settings" role="group" aria-label="Order alert settings">
+          <button type="button" id="trackerAudioBtn" class="quiet-button" aria-label="Sound alerts" aria-pressed="true" title="Toggle order update sounds"><svg class="ui-icon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="m4 10 4 0 5-4v12l-5-4H4zm12-2q4 4 0 8m2-11q7 7 0 14"/></svg><span id="trackerAudioLabel">Sound on</span></button>
+          <button type="button" id="notificationBtn" class="quiet-button" aria-label="Browser alerts" aria-pressed="false" title="Toggle browser notifications. In-page order alerts are always on."><svg class="ui-icon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M5 17h14l-2-3V9A5 5 0 0 0 7 9v5zm5 3q2 2 4 0"/></svg><span id="notificationLabel">Browser alerts off</span></button>
         </div>
       </section>
 
-      <!-- Right Column: Compact Itemized Summary -->
-      <aside class="d-flex flex-column gap-3">
-
-        <!-- Itemized Ticket -->
-        <div class="surface-panel">
-          <div class="section-kicker">
-            <span>Private Tracking</span>
+      <section class="surface-panel progress-panel" id="trackerMainCard" aria-labelledby="displayOrderType" aria-busy="false" tabindex="-1">
+        <div class="progress-header">
+          <div class="progress-copy">
+            <span class="counter-kicker">At the counter</span>
+            <h2 id="displayOrderType">Order progress</h2>
+            <span class="status-badge" id="displayCurrentStatus">Waiting</span>
+            <p class="brew-caption" id="brewCaption" aria-hidden="true">Your daily ritual, made with care.</p>
+            <div class="order-times"><span>Placed <span id="displayPlacedTime">—</span></span><span id="displayElapsedTimer"></span></div>
           </div>
-
-          <p id="trackingHelp">Your passcode isn’t case-sensitive. On another browser, add the full Philippine mobile number you used at checkout, or your checkout email if you didn’t give a valid mobile number. If you gave neither, use your private receipt link or QR code. Anyone with that link can see this order’s progress.</p>
-          <a class="btn-minimal" href="products.html">Back to the menu</a>
+          <svg class="brew-scene" viewBox="0 0 160 132" width="160" height="132" aria-hidden="true" focusable="false">
+            <use href="assets/counter-cups.svg#latte" width="160" height="132"/>
+            <g class="brew-steam" fill="none" stroke="#ab7756" stroke-width="1.8" stroke-linecap="round">
+              <path d="M61 31c-6-6 6-10 0-17"/><path d="M75 29c-7-8 7-14 0-22"/><path d="M89 32c-6-6 6-10 0-17"/>
+            </g>
+            <path d="m24 40 1.6 4.4 4.4 1.6-4.4 1.6L24 52l-1.6-4.4L18 46l4.4-1.6zm109-15 1.2 3.8L138 30l-3.8 1.2L133 35l-1.2-3.8L128 30l3.8-1.2z" fill="#bc8059"/>
+            <g class="brew-check"><circle cx="123" cy="96" r="13" fill="#53694b" stroke="#fff8e9" stroke-width="2"/><path d="m117 96 4 4 8-9" fill="none" stroke="#fff8e9" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></g>
+          </svg>
         </div>
-
-      </aside>
+        <div class="progress-details">
+          <div class="compact-stepper">
+            <div class="stepper-track" aria-hidden="true"><span id="timelineProgressBar"></span></div>
+            <ol class="step-list" aria-label="Order stages">
+            <li class="step-node" id="step-pending"><span class="step-circle"><svg class="ui-icon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M6 3l2 1.5L10 3l2 1.5L14 3l2 1.5L18 3v18l-2-1.5-2 1.5-2-1.5-2 1.5-2-1.5L6 21zM9 9h6m-6 4h5"/></svg></span><span class="step-label">Received</span></li>
+            <li class="step-node" id="step-preparing"><span class="step-circle"><svg class="ui-icon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M4 10h12v4a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5zm12 1h2a2.5 2.5 0 0 1 0 5h-2M7 7q-2-2 0-4m4 4q-2-2 0-4M3 21h15"/></svg></span><span class="step-label">Preparing</span></li>
+            <li class="step-node" id="step-ready"><span class="step-circle"><svg class="ui-icon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M5 8h14l1 12H4zm4 2V7a3 3 0 0 1 6 0v3"/></svg></span><span class="step-label" id="readyStepLabel">Ready for pickup</span></li>
+            <li class="step-node" id="step-completed"><span class="step-circle"><svg class="ui-icon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="m5 12 4.5 4.5L19 7"/></svg></span><span class="step-label">Completed</span></li>
+            </ol>
+          </div>
+          <p class="live-stage-note" id="statusMessageBanner" role="status" aria-live="polite">Enter your passcode to see your order’s latest update here.</p>
+          <div class="tracker-utility-bar">
+            <span class="sync-time"><svg class="ui-icon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3 2"/></svg><span id="liveSyncTimestamp">No active order</span></span>
+            <button type="button" class="quiet-button" id="copyTrackLinkBtn" title="Copy private tracking link" disabled><svg class="ui-icon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="m10 14 4-4m-5 5-1 1a3.5 3.5 0 0 1-5-5l4-4a3.5 3.5 0 0 1 5 0m0 10a3.5 3.5 0 0 0 5 0l4-4a3.5 3.5 0 0 0-5-5l-1 1"/></svg><span id="copyLinkText">Copy link</span></button>
+          </div>
+        </div>
+      </section>
     </div>
-
+    <div class="tracker-footnote">
+      <p><svg class="ui-icon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 5v2"/></svg><span><strong>Keep your receipt link private.</strong> Anyone with it can see your order’s progress.</span></p>
+      <a href="products.html">Back to the menu <svg class="ui-icon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M6 18 18 6M7 6h11v11"/></svg></a>
+    </div>
   </main>
 
   <!-- Scripts -->
