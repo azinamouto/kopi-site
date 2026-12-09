@@ -4,6 +4,8 @@ document.addEventListener('DOMContentLoaded', async () => {
   const contactField = byId('lookupContact');
   const main = byId('trackerMainCard');
   const banner = byId('statusMessageBanner');
+  const codeHint = byId('codeHint');
+  const defaultHint = codeHint.textContent;
   const syncLabel = byId('liveSyncTimestamp');
   const copyButton = byId('copyTrackLinkBtn');
   const audioButton = byId('trackerAudioBtn');
@@ -88,9 +90,10 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
 
   function render(statusText, message, view) {
+    const firstResult = view === 'loaded' && document.body.dataset.view === 'loading';
     const delivery = order?.fulfillment === 'delivery';
     const stepIndex = phases.indexOf(order?.status);
-    byId('displayOrderType').textContent = order ? (delivery ? 'Delivery order' : 'Pickup order') : 'Track your order';
+    byId('displayOrderType').textContent = order ? (delivery ? 'Delivery order' : 'Pickup order') : 'Order progress';
     byId('displayPlacedTime').textContent = order ? timeFormat.format(new Date(order.created_at)) : '—';
     byId('displayCurrentStatus').textContent = statusText;
     byId('displayElapsedTimer').textContent = order ? '' : 'Elapsed: —';
@@ -107,9 +110,14 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
     copyButton.disabled = !order;
     banner.textContent = message;
+    codeHint.textContent = view === 'error' ? message : defaultHint;
     document.body.dataset.view = view;
     document.body.dataset.orderStatus = order?.status || '';
     main.setAttribute('aria-busy', String(view === 'loading'));
+    if (firstResult && window.matchMedia('(max-width: 52rem)').matches &&
+        (document.activeElement === document.body || byId('orderLookupForm').contains(document.activeElement))) {
+      main.focus();
+    }
   }
 
   function schedule(delay = pollMs) {
@@ -199,7 +207,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     clearTimeout(timer);
     order = null;
     notices.replaceChildren();
-    byId('copyLinkText').textContent = 'Copy Link';
+    byId('copyLinkText').textContent = 'Copy link';
     const candidate = value.trim().normalize('NFC');
     code = codePattern.test(candidate) ? candidate : '';
     const contact = byId('recoveryOptions').open ? contactField.value.trim() : '';
@@ -228,7 +236,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   audioButton.addEventListener('click', () => {
     audioEnabled = !audioEnabled;
     audioButton.setAttribute('aria-pressed', String(audioEnabled));
-    byId('trackerAudioLabel').textContent = audioEnabled ? 'Alert On' : 'Alert Off';
+    byId('trackerAudioLabel').textContent = audioEnabled ? 'Sound on' : 'Sound off';
   });
   if (!window.Notification) notificationButton.hidden = true;
   notificationButton.addEventListener('click', async () => {
@@ -236,7 +244,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       notificationsEnabled = !notificationsEnabled && await Notification.requestPermission() === 'granted';
     } catch { notificationsEnabled = false; }
     notificationButton.setAttribute('aria-pressed', String(notificationsEnabled));
-    byId('notificationLabel').textContent = notificationsEnabled ? 'Notif On' : 'Notif Off';
+    byId('notificationLabel').textContent = notificationsEnabled ? 'Browser alerts on' : 'Browser alerts off';
   });
   copyButton.addEventListener('click', async () => {
     if (!order) return;

@@ -31,6 +31,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const lines = gsap.utils.toArray(hero.querySelectorAll('.hero-line-mask > span:not(.hero-em-mask), .hero-em-mask > span'));
     const underline = hero.querySelector('.kkeopi-underline path');
     const menuHeading = menu.querySelector('#menu-heading');
+    const counterLayers = main.querySelectorAll('.counter-wash, .home-picks, .coffee-footer');
     const menuCards = gsap.utils.toArray(menu.querySelectorAll('.home-pick-card'));
     const cardContents = gsap.utils.toArray(menu.querySelectorAll('.pick-content'));
     const skipMenu = document.querySelector('.skip-menu');
@@ -54,7 +55,7 @@ document.addEventListener('DOMContentLoaded', () => {
       document.body.classList.add('coffee-story-ready');
       menu.inert = true;
       menu.setAttribute('aria-hidden', 'true');
-      gsap.set(menu, { yPercent: 100 });
+      gsap.set(counterLayers, { y: '100vh' });
       gsap.set(menuHeading, { autoAlpha: 0, y: 24 });
       gsap.set(cardContents, { autoAlpha: 0, y: 30 });
     }
@@ -294,7 +295,7 @@ document.addEventListener('DOMContentLoaded', () => {
       }, 0.13);
       scene.to(heroArt, { autoAlpha: 0, scale: 1.08, duration: 0.3, ease: 'power1.inOut' }, 0.32);
 
-      scene.to(menu, { yPercent: 0, duration: 0.22, ease: 'power2.inOut' }, 0.72);
+      scene.fromTo(counterLayers, { y: '100vh' }, { y: '0vh', duration: 0.22, ease: 'power2.inOut', immediateRender: false }, 0.72);
       scene.fromTo(menuCards, { '--card-reveal-y': '54px', autoAlpha: 0 }, {
         '--card-reveal-y': '0px',
         autoAlpha: 1,
